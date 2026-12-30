@@ -7,13 +7,9 @@ import androidx.fragment.app.Fragment
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
-import android.widget.Button
-import android.widget.ImageView
 import android.widget.Toast
 import androidx.lifecycle.ViewModelProviders
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import com.crowncement.TsSalesTracking.R
 import com.crowncement.TsSalesTracking.UI.viewmodel.MovementViewModel
 import com.crowncement.TsSalesTracking.UI.viewmodelfactory.MovementViewModelFactory
@@ -23,9 +19,7 @@ import com.crowncement.TsSalesTracking.data.Adapter.MovementAppChildOneAdapter
 import com.crowncement.TsSalesTracking.data.Model.EmpInfo
 import com.crowncement.TsSalesTracking.data.Model.MovementPlanChild1
 import com.crowncement.TsSalesTracking.databinding.FragCurrentmonthMovementlistBinding
-import com.crowncement.TsSalesTracking.databinding.FragMovementPlanListBinding
-import com.google.android.material.bottomsheet.BottomSheetDialog
-import java.util.Objects
+import java.util.Calendar
 
 
 class Frag_Currentmonth_Movementlist : Fragment() {
@@ -42,25 +36,18 @@ class Frag_Currentmonth_Movementlist : Fragment() {
     var user = ""
     var appStatus = ""
 
-
-
-
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View? {
-        // Inflate the layout for this fragment
-
         _binding = FragCurrentmonthMovementlistBinding.inflate(inflater, container, false)
-
-
-
         return binding.root
     }
 
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    // Everything that touches the views / loads data is done here (not in onCreate),
+    // so binding is never null and the list reloads every time the screen is opened.
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
         setHasOptionsMenu(true)
 
         MovementViewModelFactory()
@@ -75,13 +62,13 @@ class Frag_Currentmonth_Movementlist : Fragment() {
         )
 
         loadingAnim.show()
-        var planMonth: Int = Utility.getCurrentDate("MM")!!.toInt()
-        planMonth += 0
 
-        movementPlanList(user, Utility.getCurrentDate("yyyy").toString(), planMonth.toString())
+        // Current month and current year
+        val now = Calendar.getInstance()
+        val year = now.get(Calendar.YEAR)
+        val month = now.get(Calendar.MONTH) + 1      // 1..12
 
-      //  onEventClickListener()
-
+        movementPlanList(user, year.toString(), month.toString())
     }
 
     override fun onDestroyView() {
@@ -89,8 +76,6 @@ class Frag_Currentmonth_Movementlist : Fragment() {
         // Clear ViewBinding reference
         _binding = null
     }
-
-
 
     private fun setupViewModel() {
         movementViewModel = ViewModelProviders.of(
@@ -101,7 +86,9 @@ class Frag_Currentmonth_Movementlist : Fragment() {
 
     private fun movementPlanList(empID: String, year: String, month: String) {
 
-        movementViewModel.movementPlanList(empID, year, month)?.observe(requireActivity()) {
+        // viewLifecycleOwner: the observer stops when the view is destroyed,
+        // so binding can never be null inside the callback.
+        movementViewModel.movementPlanList(empID, year, month)?.observe(viewLifecycleOwner) {
             when (it.status) {
                 Status.SUCCESS -> {
 
@@ -112,30 +99,22 @@ class Frag_Currentmonth_Movementlist : Fragment() {
                             planList = arrayListOf()
                             planList.addAll(res.data)
                             appStatus = res.plnStatus.toString()
-                            var plnStatus = res.plnStatus.toString()
-
 
                             if (res.plnStatus == "Approved") {
                                 binding.listStatus.setText("Your movement plan has been approved.")
                                 binding.listStatus.setTextColor(Color.parseColor("#007D4C"))
 
-                              //  binding.fabSubmit.visibility = View.GONE
-                            }else if (res.plnStatus == "" ){
+                            } else if (res.plnStatus == "") {
                                 binding.listStatus.setText("Please submit your movement plan.")
 
-                            }else if(res.plnStatus == "Submitted"){
+                            } else if (res.plnStatus == "Submitted") {
                                 binding.listStatus.setText("Your movement plan is not approved yet.")
-                             //   binding.fabSubmit.visibility = View.GONE
-
                                 binding.listStatus.setTextColor(Color.parseColor("#FC9E14"))
-
-
                             }
 
-                            loadMovementDateInfo(res.data,res.plnStatus.toString())
+                            loadMovementDateInfo(res.data, res.plnStatus.toString())
 
                         } else {
-                         //   binding.fabSubmit.visibility = View.GONE
                             Utility.getBaseMessage(
                                 requireActivity(),
                                 "Sorry,\nyou don't have any movement plan",
@@ -153,40 +132,21 @@ class Frag_Currentmonth_Movementlist : Fragment() {
                 }
                 Status.ERROR -> {
                     loadingAnim.dismiss()
-                    //todo was not commented out
-                    //   binding.fabApprove.visibility = View.GONE
                     Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
                 }
             }
         }
     }
 
-    private fun loadMovementDateInfo(dataList: ArrayList<MovementPlanChild1>,planStatus: String) {
+    private fun loadMovementDateInfo(dataList: ArrayList<MovementPlanChild1>, planStatus: String) {
 
         if (dataList.size > 0) {
 
             binding.rvEmpMovementL.visibility = View.VISIBLE
-            val itemAdapter = MovementAppChildOneAdapter(dataList,planStatus)
+            val itemAdapter = MovementAppChildOneAdapter(dataList, planStatus)
             val manager = LinearLayoutManager(requireContext(), LinearLayoutManager.VERTICAL, false)
             binding.rvEmpMovementL.layoutManager = manager
             binding.rvEmpMovementL.adapter = itemAdapter
-
-
-            binding.rvEmpMovementL.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-                override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                   // if (dy > 0 || dy < 0 && binding.fabSubmit.isShown) binding.fabSubmit.hide()
-                }
-
-                override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
-                    if (newState == RecyclerView.SCROLL_STATE_IDLE)
-                      //  binding.fabSubmit.show()
-                    if (appStatus != "") {
-                     //   binding.fabSubmit.visibility = View.GONE
-                    }
-                    super.onScrollStateChanged(recyclerView, newState)
-                }
-            })
-
 
             itemAdapter.setOnItemClickListener(object :
                 MovementAppChildOneAdapter.OnAdapterItemClickListener {
@@ -194,17 +154,9 @@ class Frag_Currentmonth_Movementlist : Fragment() {
                 override fun OnClick(v: View?, position: Int) {
                 }
             })
-        }
-
-        else {
+        } else {
             binding.rvEmpMovementL.visibility = View.GONE
-         //   binding.fabSubmit.visibility = View.GONE
         }
-
     }
-
-
-
-
 
 }

@@ -1001,7 +1001,7 @@ fun CarReqEntList(
     ): Flowable<PartyComplainDocResponce>?
 
 
-    //todo for get saved site
+    //todo delivery bag entry
 
     @Multipart
     @POST("GetTSSiteInfo")

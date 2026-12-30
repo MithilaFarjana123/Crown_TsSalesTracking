@@ -1578,13 +1578,24 @@ class Frag_Refference_CallRecord : Fragment(),
 
             //  var mov_doc = quickvisitinfo.moveDoc.toString()
             // var mov_row = quickvisitinfo.moveRow.toString()if
-            if(SELECTED_RETAILER_ID.isNotEmpty()&&SELECTED_RETAILER_ID.isNotEmpty()) {
+            if(SELECTED_RETAILER_ID.isNotEmpty()&&SELECTED_RETAILER_ID.isNotEmpty()
+                &&(binding.acRCallConversionStatus.text.toString().equals("Yes"))) {
                 val directComprecordData = prepareOtherCustomerSiteData()
                 TSCallCompMoveDirectSave(empI, directComprecordData, dialog)
                 Toast.makeText(requireActivity(), "retailer  id :"+ SELECTED_RETAILER_ID
                         +" Dealer  id :"+ SELECTED_DEALER_ID
                     , Toast.LENGTH_SHORT).show()
-            }else{
+            }else if(binding.acRCallConversionStatus.text.toString().equals("Already converted site")) {
+                val directComprecordData = prepareOtherCustomerSiteData()
+                TSCallCompMoveDirectSave(empI, directComprecordData, dialog)
+            }
+
+            else if(binding.acRCallConversionStatus.text.toString().equals("No")){
+                val directComprecordData = prepareOtherCustomerSiteData()
+                TSCallCompMoveDirectSave(empI, directComprecordData, dialog)
+            }
+
+            else{
 
                 Toast.makeText(requireActivity(), "Failed retailer  id :"+ SELECTED_RETAILER_ID
                     +" Dealer  id :"+ SELECTED_DEALER_ID
@@ -2143,8 +2154,8 @@ class Frag_Refference_CallRecord : Fragment(),
         binding.layoutRCallConSiteStatus.isErrorEnabled = false
         binding.layoutRCallConSiteStatus.error = null
 
-
-
+        binding.layoutRSiteSiteAddTopic.isErrorEnabled = false
+        binding.layoutRSiteSiteAddTopic.error = null
 
         if(binding.acRSiteNoAchReason.text.toString().equals("Reason of No Achievement")||
             binding.acRSiteNoAchReason.text.toString().isEmpty()){
@@ -2155,6 +2166,10 @@ class Frag_Refference_CallRecord : Fragment(),
             result = false
             binding.layoutRCallConSiteStatus.isErrorEnabled = true
             binding.layoutRCallConSiteStatus.error = "Site Status is required"
+        }else if(binding.acRSiteNoAchReason.text.toString().equals("No") || binding.txtRSiteAddTopic.text.toString().isEmpty()) {
+            result = false
+            binding.layoutRSiteSiteAddTopic.isErrorEnabled = true
+            binding.layoutRSiteSiteAddTopic.error = "Submit the details reason for no achievement."
         }
 
         else {
@@ -2312,6 +2327,8 @@ class Frag_Refference_CallRecord : Fragment(),
         SiteStatusTypeList.add("Running")
         SiteStatusTypeList.add("Work Stop")
         SiteStatusTypeList.add("Completed")
+        SiteStatusTypeList.add("Upcoming New Site")
+
 
 
         ac.setText(SiteStatusTypeList[0])
@@ -2439,34 +2456,31 @@ class Frag_Refference_CallRecord : Fragment(),
 
         noAchivementTypeList = ArrayList()
         noAchivementTypeList.add("Reason of No Achievement")
-        noAchivementTypeList.add("Reasonably High Price than other brand")
-        noAchivementTypeList.add("Unavailability of cement")
-        noAchivementTypeList.add("Contractor Influenced to other brand")
-        noAchivementTypeList.add("Engineer Influenced to other brand")
-
-        noAchivementTypeList.add("Lack of Delivery Arrangement ")
-        noAchivementTypeList.add("Credit Issue")
-        noAchivementTypeList.add("Dealer/Retailer Influenced to other brand ")
-        noAchivementTypeList.add("Quality Issue")
-        //new
-        noAchivementTypeList.add("Rate Higher Than Competitor")
-        noAchivementTypeList.add("Dealer/Retailer Influenced to Competitor Brand")
-        noAchivementTypeList.add("Engineer Influenced to Competitor Brand")
-        noAchivementTypeList.add("Contractor/mason Influenced to Competitor brand")
-        noAchivementTypeList.add("Pre Approved Other Brand(LGC/IP Project)")
-        noAchivementTypeList.add("Credit Facility Issue")
-        noAchivementTypeList.add("Special Discount Issue")
-        noAchivementTypeList.add("Competitor Promotional Offer")
+        noAchivementTypeList.add("Higher Price Than Competitor Brand")
+        noAchivementTypeList.add("Credit Facility Issue From Dealer/Retailer End")
+        noAchivementTypeList.add("Dealer/Retailer Influence Towards Competitor Brand")
+        noAchivementTypeList.add("Engineer's Influence Towards Competitor Brand")
+        noAchivementTypeList.add("Contractor's Influence Towards Competitor Brand")
+        noAchivementTypeList.add("Advance Payment Made to Another Brand")
+        noAchivementTypeList.add("Delivery Not Feasible")
+        noAchivementTypeList.add("Quality Perception / Confidence Gap Towards Crown Cement")
+        noAchivementTypeList.add("Strong Dominance of Specific Brand")
+        noAchivementTypeList.add("One-Stop Purchasing Preference")
+        noAchivementTypeList.add("Dealer/Retail Coverage Area Gap")
+        noAchivementTypeList.add("Pre-approved Brand for LGC/IP Projects")
         noAchivementTypeList.add("Work-Specific Brand Preference")
-        noAchivementTypeList.add("Out of Dealer/Retail Coverage ")
-        noAchivementTypeList.add("Advanced Paid to other Brand")
-        noAchivementTypeList.add("One-Stop Purchase Preference")
-        noAchivementTypeList.add("Iconic Project Brand Influence")
-        noAchivementTypeList.add("Quality Perception")
-        noAchivementTypeList.add("Reference/Work-of-Month Influence")
-        noAchivementTypeList.add("Specific Brand Dominance")
+        noAchivementTypeList.add("Reference / Word-of-Mouth Influence")
+        noAchivementTypeList.add("Influence of Brand Used in Iconic Projects")
+        noAchivementTypeList.add("Special Promotional Offer from Competitor Brand")
+        noAchivementTypeList.add("Owner's Personal Brand Preference")
+        noAchivementTypeList.add("To Be Considered for Future Use")
+        noAchivementTypeList.add("Previous Bad Experience with Crown Cement")
+        noAchivementTypeList.add("Project On Hold/Temporary Stopped")
 
-        noAchivementTypeList.add("Others")
+
+
+
+      //  noAchivementTypeList.add("Others")
 
 
 

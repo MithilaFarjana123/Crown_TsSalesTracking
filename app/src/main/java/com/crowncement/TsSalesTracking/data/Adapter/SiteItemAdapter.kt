@@ -145,7 +145,9 @@ class SiteItemAdapter (private val siteList: List<GetTSSiteInfoChild>, private v
         if (SiteInfo.siteImage != "") {
             Glide
                 .with(mContext)
-                .load(EndPoint.IMAGE_BASE_URL + SiteInfo.siteImage)
+               // .load(EndPoint.IMAGE_BASE_URL + SiteInfo.siteImage)
+                 .load( SiteInfo.siteImage)
+
                 .error(R.drawable.login_cover)
                 // .centerCrop()
                 .fitCenter()

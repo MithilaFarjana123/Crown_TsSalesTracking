@@ -48,14 +48,11 @@ class Frag_Movement_Plan_Entry : Fragment() {
 
     private val TAG = "Movement_Plan_Entry"
 
-    //   lateinit var rootView: View
-
-
     private var _binding: FragMovementPlanBinding? = null
     private val binding get() = _binding!!
 
     lateinit var empRouteList: ArrayList<String>
-    lateinit var empIndividualRouteList : ArrayList<String>
+    lateinit var empIndividualRouteList: ArrayList<String>
     var selectedRouteList: ArrayList<String> = ArrayList()
     var processedRouteList: ArrayList<String> = ArrayList()
 
@@ -70,48 +67,20 @@ class Frag_Movement_Plan_Entry : Fragment() {
     var selectedDate = ""
     var user = ""
     var da = ""
-    var mo = ""
+    var mo = ""                      // plan month as string (1..12)
     var movementPlanStatus = ""
-    var nextMonth = 0
+    var nextMonth = 0                // plan month (1..12)
+    var planYear = 0                 // plan year (rolls over in December)
 
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View? {
-        // Inflate the layout for this fragment
-        //  rootView = inflater.inflate(R.layout.frag_movement_plan, container, false)
         _binding = FragMovementPlanBinding.inflate(inflater, container, false)
 
-        /*
-
-                loadingAnim = Utility.baseLoadingAnimation(
-                    requireActivity(),
-                    Dialog(requireActivity()),
-                    "P l e a s e    w a i t"
-                )
-
-
-                user = Utility.getValueByKey(requireActivity(), "username")!!
-
-                MovementViewModelFactory()
-                CommonViewModelFactory()
-                setupViewModel()
-
-                prepareCalendar()
-                onDateSelectListener()
-
-                //Get Holiday List
-                val mo = Utility.getCurrentDate("MM")!!.toInt() + 1
-                val year = Utility.getCurrentDate("yyyy")!!.toInt()
-                getHolidayList(user, year.toString(), mo.toString())
-
-
-                binding.fabAddMo.setOnClickListener {
-                    val coD = Utility.changeDateFormat(selectedDate, "yyyy-MM-dd", "EEE, dd MMM yyyy")
-                    addRouteBottomSheet(coD.toString())
-                }
-        */
+        user = Utility.getValueByKey(requireActivity(), "username")!!
+        empIndividualRouteList = ArrayList()
 
         return binding.root
     }
@@ -120,14 +89,11 @@ class Frag_Movement_Plan_Entry : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         setHasOptionsMenu(true)
 
-        // Use binding safely
-
         loadingAnim = Utility.baseLoadingAnimation(
             requireActivity(),
             Dialog(requireActivity()),
             "P l e a s e    w a i t"
         )
-
 
         user = Utility.getValueByKey(requireActivity(), "username")!!
 
@@ -135,83 +101,60 @@ class Frag_Movement_Plan_Entry : Fragment() {
         CommonViewModelFactory()
         setupViewModel()
 
+        // prepareCalendar() sets planYear and nextMonth (Dec -> Jan of next year)
         prepareCalendar()
         onDateSelectListener()
         holidayList = ArrayList()
+        empIndividualRouteList = ArrayList()
 
-        //Get Holiday List
-        val mo = Utility.getCurrentDate("MM")!!.toInt() + 1
-        val year = Utility.getCurrentDate("yyyy")!!.toInt()
-        getHolidayList(user, year.toString(), mo.toString())
-
+        // Get holiday list for the plan month / plan year
+        getHolidayList(user, planYear.toString(), nextMonth.toString())
 
         binding.fabAddMo.setOnClickListener {
             val coD = Utility.changeDateFormat(selectedDate, "yyyy-MM-dd", "EEE, dd MMM yyyy")
             addRouteBottomSheet(coD.toString())
         }
-
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
-        // Clear ViewBinding reference
         _binding = null
     }
 
     private fun prepareCalendar() {
-        val month = Utility.getCurrentDate("MM")!!.toInt()
-        val year = Utility.getCurrentDate("yyyy")!!.toInt()
-        val date = Utility.getCurrentDate("dd")!!.toInt()
-        nextMonth = month + 1
+        // First day of NEXT month. Calendar handles Dec -> Jan and the year change automatically.
+        val first = Calendar.getInstance().apply {
+            set(Calendar.DAY_OF_MONTH, 1)
+            add(Calendar.MONTH, 1)
+        }
+        planYear = first.get(Calendar.YEAR)
+        nextMonth = first.get(Calendar.MONTH) + 1      // 1..12
         mo = nextMonth.toString()
-        movementPlanList(user, year.toString(), nextMonth.toString())
 
+        // Last day of that month
+        val last = first.clone() as Calendar
+        last.set(Calendar.DAY_OF_MONTH, last.getActualMaximum(Calendar.DAY_OF_MONTH))
 
-        //First Date
-//        val mFirst = Calendar.getInstance()
-//        mFirst[year, month, 1, 0, 0] = 0
-//        rootView.calender.minDate = mFirst.timeInMillis
+        movementPlanList(user, planYear.toString(), nextMonth.toString())
 
-        //Last Date
-//        val mLast = Calendar.getInstance()
-        val lastDayOfMonth: Int = getDaysInMonth(year, nextMonth)
-//        Log.d(TAG, "lastDayOfMonth: $lastDayOfMonth")
-//        mLast[year, month, lastDayOfMonth, 0, 0] = 0
-//        rootView.calender.maxDate = mLast.timeInMillis
-
-        //Current Date
-//        val mCurrent = Calendar.getInstance()
-//        mCurrent[year, month, date, 0, 0] = 0
-//        rootView.calender.date = mCurrent.timeInMillis
-
-        // Customize the calendar view
         binding.calendarView.state().edit()
-            .setMinimumDate(CalendarDay.from(year, month, 1))
-            .setMaximumDate(CalendarDay.from(year, month, lastDayOfMonth))
+            .setMinimumDate(CalendarDay.from(first))
+            .setMaximumDate(CalendarDay.from(last))
             .setFirstDayOfWeek(Calendar.SATURDAY)
             .setCalendarDisplayMode(CalendarMode.MONTHS)
             .commit()
 
-
-    }
-
-    fun getDaysInMonth(year: Int, month: Int): Int {
-        val calendar = Calendar.getInstance()
-        calendar.set(year, month - 1, 1) // month is 0-based in Calendar class
-        return calendar.getActualMaximum(Calendar.DAY_OF_MONTH)
+        // Open the calendar on the plan month
+        binding.calendarView.setCurrentDate(CalendarDay.from(first))
     }
 
     private fun onDateSelectListener() {
 
-
-
         binding.calendarView.setOnDateChangedListener { widget, date, selected ->
-            val sDate = Utility.changeDateFormat(
-                date.date.toString(),
-                "EEE MMM dd hh:mm:ss 'GMT'Z yyyy",
-                "yyyy-MM-dd"
-            )
-            //Tue Jun 20 00:00:00 GMT+06:00 2023
+
+            val sdf = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+            val sDate = sdf.format(date.date)
+
             Log.d(TAG, "selectedDate: $sDate")
             selectedDate = sDate.toString()
             binding.txtMovDate.text =
@@ -235,13 +178,11 @@ class Frag_Movement_Plan_Entry : Fragment() {
                     2
                 )
             }
-
         }
 
         binding.calendarView.setOnRangeSelectedListener { widget, dates ->
             // Handle range selection
         }
-
     }
 
 
@@ -249,9 +190,7 @@ class Frag_Movement_Plan_Entry : Fragment() {
 
         var selectedRow = -1
 
-        //    selectedRouteList = ArrayList()
         val v: View = layoutInflater.inflate(R.layout.movement_route_add, null)
-        //val dialog = BottomSheetDialog(requireContext())
         val dialog = Dialog(v.context, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
         val btnAdd: MaterialButton = v.findViewById(R.id.btnAdd)
         val routeChipGroup: ChipGroup = v.findViewById(R.id.routeChipGroup)
@@ -261,21 +200,18 @@ class Frag_Movement_Plan_Entry : Fragment() {
 
         txtSelDate.text = selDate
 
-        // getEmpRoute("E11-001743", idGRV, v.context)
         getEmpRoute(user, idGRV, v.context)
 
         dialog.setContentView(v)
         dialog.setCancelable(true)
         dialog.show()
 
-        //TODO show chips if already save route previously
+        // Show chips if routes were already saved previously
         for (item in selectedRouteList) {
-
             displayRouteChip(item, routeChipGroup)
         }
 
-        //TODO HIDE DIALOG IF PLAN ALREADY APPROVED
-        // if (movementPlanStatus != "") {
+        // Hide dialog if plan already approved
         if (movementPlanStatus == "Approved") {
             dialog.hide()
             Utility.getBaseMessage(
@@ -287,16 +223,12 @@ class Frag_Movement_Plan_Entry : Fragment() {
             )
         }
 
-
         txtMovCancel.setOnClickListener {
-
             selectedRouteList = ArrayList()
-
             dialog.hide()
         }
 
         btnAdd.setOnClickListener {
-
             if (selectedRouteList.size > 0) {
                 confirmDialog(dialog)
             } else {
@@ -304,7 +236,6 @@ class Frag_Movement_Plan_Entry : Fragment() {
                     v.context as Activity, "Error", "Please select minimum one route", 2
                 )
             }
-
         }
 
         idGRV.onItemClickListener = AdapterView.OnItemClickListener { parent, view, position, _ ->
@@ -316,20 +247,15 @@ class Frag_Movement_Plan_Entry : Fragment() {
 
                 displayRouteChip(empRouteList[position], routeChipGroup)
 
-                routeAdapter.notifyDataSetChanged() // call it here
-
-                // idGRV.getChildAt(position).setBackgroundColor(124333)
+                routeAdapter.notifyDataSetChanged()
 
             } else {
                 Utility.commonToast(requireActivity(), "Error", "already added this route", 2)
             }
-
         }
-
     }
 
     private fun loadRoute(idGRV: GridView, context: Context) {
-
         if (empRouteList.size > 0) {
             routeAdapter = MovementRouteAdapter(empRouteList, context)
             idGRV.adapter = routeAdapter
@@ -351,12 +277,9 @@ class Frag_Movement_Plan_Entry : Fragment() {
 
     private fun displayRouteChip(values: String, chi: ChipGroup) {
         chi.clearCheck()
-        //  for (item in values) {
         val chip = Chip(requireContext())
-        // val regex = Regex("[^A-Za-z0-9]")
         val chipText = values.split(":")[0]
         chip.text = chipText
-        // Set the chip icon
         chip.textSize = 11f
         chip.chipIcon =
             ContextCompat.getDrawable(requireContext(), R.drawable.ic_baseline_cancel_green)
@@ -373,7 +296,6 @@ class Frag_Movement_Plan_Entry : Fragment() {
 
                     for (itemclear in selectedRouteList) {
                         if (itemclear.contains((chip.text))) {
-
                             selectedRouteList.remove(itemclear)
                             break
                         }
@@ -385,7 +307,6 @@ class Frag_Movement_Plan_Entry : Fragment() {
 
             it.startAnimation(anim)
         }
-        //   }
     }
 
     private fun setupViewModel() {
@@ -398,185 +319,6 @@ class Frag_Movement_Plan_Entry : Fragment() {
             CommonViewModelFactory()
         )[CommonViewModel::class.java]
     }
-/*
-    private fun getEmpRoute(
-        empID: String, idGRV: GridView, context: Context
-    ) {
-        movementViewModel.getRoute(empID)?.observe(requireActivity()) {
-            when (it.status) {
-                Status.SUCCESS -> {
-
-                    it.responseData?.let { res ->
-
-                        if (res.code.toString() == "200" && res.data.size > 0) {
-
-                            GetTSMovLocationList(empID,idGRV,context)
-
-                            empRouteList = ArrayList()
-                            for (item in res.data) {
-                                empRouteList.add(item.routeNo + ":" + item.routeName + ":" + item.routeCode)
-                            }
-
-                            loadRoute(idGRV, context)
-
-                        } else {
-
-                            Utility.commonToast(
-                                requireActivity(),
-                                "No route plan found",
-                                res.message.toString(),
-                                2
-                            )
-                        }
-                    }
-                }
-
-                Status.LOADING -> {
-
-                }
-
-                Status.ERROR -> {
-
-                    Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-    }
-
-
-    /////////
-    private fun GetTSMovLocationList(
-        empID: String, idGRV: GridView, context: Context
-    ) {
-        movementViewModel.GetTSMovLocationList(empID)?.observe(requireActivity()) {
-            when (it.status) {
-                Status.SUCCESS -> {
-
-                    it.responseData?.let { res ->
-
-                        if (res.code.toString() == "200" && res.data.size > 0) {
-
-                            //  Toast.makeText(requireContext(), res.data.size, Toast.LENGTH_LONG).show()
-
-                            empIndividualRouteList = ArrayList()
-                            for (item in res.data) {
-                                empRouteList.add(item.xroute + ":" + item.xrow + ":" + item.zact)
-                            }
-
-                            //   loadRoute(idGRV, context)
-
-                        } else {
-
-                            Utility.commonToast(
-                                requireActivity(),
-                                "No route plan found",
-                                res.message.toString(),
-                                2
-                            )
-                        }
-                    }
-                }
-
-                Status.LOADING -> {
-
-                }
-
-                Status.ERROR -> {
-
-                    Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-    }
-
- */
-
-
-/*
-    private fun getEmpRoute(
-        empID: String, idGRV: GridView, context: Context
-    ) {
-        movementViewModel.getRoute(empID)?.observe(requireActivity()) {
-            when (it.status) {
-                Status.SUCCESS -> {
-
-                    it.responseData?.let { res ->
-
-                        if (res.code.toString() == "200" && res.data.size > 0) {
-
-                            empRouteList = ArrayList()
-                            for (item in res.data) {
-                                empRouteList.add(item.routeNo + ":" + item.routeName + ":" + item.routeCode)
-                            }
-
-                            // Don't call loadRoute here anymore.
-                            // Wait for empIndividualRouteList before filtering & loading.
-                            GetTSMovLocationList(empID, idGRV, context)
-
-                        } else {
-
-                            Utility.commonToast(
-                                requireActivity(),
-                                "No route plan found",
-                                res.message.toString(),
-                                2
-                            )
-                        }
-                    }
-                }
-
-                Status.LOADING -> {
-
-                }
-
-                Status.ERROR -> {
-
-                    Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-    }
-
-
-
-    private fun GetTSMovLocationList(
-        empID: String, idGRV: GridView, context: Context
-    ) {
-        movementViewModel.GetTSMovLocationList(empID)?.observe(requireActivity()) {
-            when (it.status) {
-                Status.SUCCESS -> {
-                    it.responseData?.let { res ->
-                        if (res.code.toString() == "200" && res.data.size > 0) {
-
-                            empIndividualRouteList = ArrayList()
-                            for (item in res.data) {
-                                empIndividualRouteList.add(item.xroute + ":" + item.xrow + ":" + item.zact)
-                            }
-
-
-                             empRouteList = filterMatchingRoutes()
-
-                            loadRoute(idGRV, context)
-
-                        } else {
-                            Utility.commonToast(
-                                requireActivity(),
-                                "No route plan found",
-                                res.message.toString(),
-                                2
-                            )
-                        }
-                    }
-                }
-                Status.LOADING -> {}
-                Status.ERROR -> {
-                    Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-    }
-
- */
 
     private fun getEmpRoute(
         empID: String, idGRV: GridView, context: Context
@@ -598,7 +340,6 @@ class Frag_Movement_Plan_Entry : Fragment() {
                             GetTSMovLocationList(empID, idGRV, context)
 
                         } else {
-
                             Utility.commonToast(
                                 requireActivity(),
                                 "No route plan found",
@@ -610,11 +351,9 @@ class Frag_Movement_Plan_Entry : Fragment() {
                 }
 
                 Status.LOADING -> {
-
                 }
 
                 Status.ERROR -> {
-
                     Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
                 }
             }
@@ -646,7 +385,8 @@ class Frag_Movement_Plan_Entry : Fragment() {
                         }
                     }
                 }
-                Status.LOADING -> {}
+                Status.LOADING -> {
+                }
                 Status.ERROR -> {
                     // Fallback to getEmpRoute list in case of network error
                     loadRoute(idGRV, context)
@@ -654,8 +394,6 @@ class Frag_Movement_Plan_Entry : Fragment() {
             }
         }
     }
-
-
 
 
     private fun filterMatchingRoutes(): ArrayList<String> {
@@ -678,7 +416,6 @@ class Frag_Movement_Plan_Entry : Fragment() {
     }
 
 
-    ///////////////
     private fun confirmDialog(parentDialog: Dialog) {
         val v: View = layoutInflater.inflate(R.layout.confirm_movement_plan_dialog, null)
         val dialog = BottomSheetDialog(requireContext())
@@ -687,7 +424,6 @@ class Frag_Movement_Plan_Entry : Fragment() {
 
         val btnMoveConfirm = v.findViewById<Button>(R.id.btnMoveConfirm)
         val imgMClose = v.findViewById<ImageView>(R.id.imgMClose)
-
 
         dialog.setContentView(v)
         dialog.setCancelable(true)
@@ -720,9 +456,6 @@ class Frag_Movement_Plan_Entry : Fragment() {
                 processedRouteList.add(res)
             }
             citiesCommaSeparated = java.lang.String.join(",", processedRouteList)
-            // Log.d(TAG, "prepareData:$citiesCommaSeparated")
-            //.filter { !it.isWhitespace() }
-
         }
         return citiesCommaSeparated
     }
@@ -739,8 +472,8 @@ class Frag_Movement_Plan_Entry : Fragment() {
 
                         if (res.code.toString() == "200") {
 
-                            //Call date wise list
-                            movementPlanList(user, Utility.getCurrentDate("yyyy").toString(), mo)
+                            // Reload date-wise list for the plan year / plan month
+                            movementPlanList(user, planYear.toString(), nextMonth.toString())
 
                             dialog.dismiss()
                             dialog1.dismiss()
@@ -768,7 +501,6 @@ class Frag_Movement_Plan_Entry : Fragment() {
                 }
 
                 Status.LOADING -> {
-
                 }
 
                 Status.ERROR -> {
@@ -795,27 +527,13 @@ class Frag_Movement_Plan_Entry : Fragment() {
                             planDateList.addAll(res.data)
 
                             sortSelectedDateData(selectedDate)
-
-
                         }
-
-
-//                        else {
-//                            Utility.getBaseMessage(
-//                                requireActivity(),
-//                                "Error",
-//                                res.message.toString(),
-//                                R.drawable.error_white,
-//                                0
-//                            )
-//                        }
 
                         loadingAnim.dismiss()
                     }
                 }
 
                 Status.LOADING -> {
-
                 }
 
                 Status.ERROR -> {
@@ -827,28 +545,28 @@ class Frag_Movement_Plan_Entry : Fragment() {
     }
 
     private fun sortSelectedDateData(date: String) {
+
+        // Nothing selected yet (e.g. right after the plan list loads): do nothing
+        if (date.isEmpty()) return
+
         if (planDateList.size > 0) {
 
             val dateWisePlan = dateWiseData(planDateList, date)
 
-            //LOAD ALREADY PLAN ROUTE
+            // Load already planned routes
             if (dateWisePlan != null && dateWisePlan.size > 0) {
                 binding.fabAddMo.visibility = View.VISIBLE
                 prepareAlreadyAddedPlanData(dateWisePlan)
             }
 
-            //ADD NEW ROUTE
-
+            // Add new route
             else {
                 binding.fabAddMo.visibility = View.GONE
                 binding.rvMovement.visibility = View.GONE
                 binding.txtErMessage.visibility = View.VISIBLE
-                binding.fabAddMo.visibility = View.GONE
 
-                if (date.isNotEmpty()) {
-                    val coD = Utility.changeDateFormat(date, "yyyy-MM-dd", "EEE, dd MMM yyyy")
-                    addRouteBottomSheet(coD.toString())
-                }
+                val coD = Utility.changeDateFormat(date, "yyyy-MM-dd", "EEE, dd MMM yyyy")
+                addRouteBottomSheet(coD.toString())
             }
 
         } else {
@@ -866,7 +584,6 @@ class Frag_Movement_Plan_Entry : Fragment() {
         var result: ArrayList<MovementPlanChild2> = ArrayList()
 
         for (item in listData) {
-
             if (item.plnDate.toString() == date) {
                 result = item.routeDetails
                 break
@@ -893,8 +610,7 @@ class Frag_Movement_Plan_Entry : Fragment() {
 
     private fun loadAlreadyAddedPlan(items: ArrayList<MovementPlanChild2>, rv: RecyclerView) {
 
-        //TODO>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>Prepare data for previously saved route plan
-
+        // Prepare data for previously saved route plan
         selectedRouteList = ArrayList()
 
         for (item in items) {
@@ -909,22 +625,10 @@ class Frag_Movement_Plan_Entry : Fragment() {
         rv.layoutManager = manager
         rv.adapter = itemAdapter
 
-//        rv.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-//            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-//                if (dy > 0 || dy < 0 && rootView.calender.isShown) rootView.calender.visibility=View.GONE
-//            }
-//            override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
-//                if (newState == RecyclerView.SCROLL_STATE_IDLE) rootView.calender.visibility=View.VISIBLE
-//                super.onScrollStateChanged(recyclerView, newState)
-//            }
-//        })
-
-
         itemAdapter.setOnItemClickListener(object :
             MovementListItemAdapter.OnAdapterItemClickListener {
 
             override fun OnClickApply(v: View?, position: Int) {
-
             }
         })
     }
@@ -941,39 +645,24 @@ class Frag_Movement_Plan_Entry : Fragment() {
                                 holidayList = res.data
 
                                 for (item in holidayList) {
-
-                                    val mydate = CalendarDay.from(
-                                        item.HolidayDate!!.split("-")[0].toInt(),
-                                        item.HolidayDate!!.split("-")[1].toInt() - 1,
-                                        item.HolidayDate!!.split("-")[2].toInt()
-                                    ) // year, month, date
-                                    binding.calendarView.invalidateDecorators()
-
-                                    if(!holidayList.isNullOrEmpty()){
-                                        binding.calendarView.addDecorators(
-                                            CurrentDayDecorator(
-                                                activity,
-                                                mydate
-                                            )
-                                        )
-
+                                    val p = item.HolidayDate!!.split("-")
+                                    val c = Calendar.getInstance().apply {
+                                        // Calendar months are 0-based
+                                        set(p[0].toInt(), p[1].toInt() - 1, p[2].toInt())
                                     }
-
-
-
-
-                                    //
+                                    binding.calendarView.addDecorators(
+                                        CurrentDayDecorator(activity, CalendarDay.from(c))
+                                    )
                                 }
+                                binding.calendarView.invalidateDecorators()
                             }
                         }
                     }
 
                     Status.LOADING -> {
-
                     }
 
                     Status.ERROR -> {
-
                         Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
                     }
                 }
@@ -981,9 +670,7 @@ class Frag_Movement_Plan_Entry : Fragment() {
     }
 
 
-
-
-    //toolbar home
+    // Toolbar home
     override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
         inflater.inflate(R.menu.toolbar_menu, menu)
     }
@@ -991,7 +678,6 @@ class Frag_Movement_Plan_Entry : Fragment() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
             R.id.action_home -> {
-                //  Toast.makeText(requireContext(), "Home clicked", Toast.LENGTH_SHORT).show()
                 val navController =
                     requireActivity().findNavController(R.id.nav_host_fragment)
                 navController.navigate(R.id.nav_dashboard)

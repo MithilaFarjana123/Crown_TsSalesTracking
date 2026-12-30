@@ -388,6 +388,7 @@ class Frag_Taged_Call_Record_Entry : Fragment(),
         SiteStatusTypeList.add("Running")
         SiteStatusTypeList.add("Work Stop")
         SiteStatusTypeList.add("Completed")
+        SiteStatusTypeList.add("Upcoming New Site")
 
 
         ac.setText(SiteStatusTypeList[0])
@@ -586,35 +587,30 @@ class Frag_Taged_Call_Record_Entry : Fragment(),
 
         noAchivementTypeList = ArrayList()
         noAchivementTypeList.add("Reason of No Achievement")
-        noAchivementTypeList.add("Reasonably High Price than other brand")
-        noAchivementTypeList.add("Unavailability of cement")
-        noAchivementTypeList.add("Contractor Influenced to other brand")
-        noAchivementTypeList.add("Engineer Influenced to other brand")
+        noAchivementTypeList.add("Higher Price Than Competitor Brand")
+        noAchivementTypeList.add("Credit Facility Issue From Dealer/Retailer End")
+        noAchivementTypeList.add("Dealer/Retailer Influence Towards Competitor Brand")
+        noAchivementTypeList.add("Engineer's Influence Towards Competitor Brand")
+        noAchivementTypeList.add("Contractor's Influence Towards Competitor Brand")
+        noAchivementTypeList.add("Advance Payment Made to Another Brand")
+        noAchivementTypeList.add("Delivery Not Feasible")
+        noAchivementTypeList.add("Quality Perception / Confidence Gap Towards Crown Cement")
+        noAchivementTypeList.add("Strong Dominance of Specific Brand")
+        noAchivementTypeList.add("One-Stop Purchasing Preference")
+        noAchivementTypeList.add("Dealer/Retail Coverage Area Gap")
 
-        noAchivementTypeList.add("Lack of Delivery Arrangement ")
-        noAchivementTypeList.add("Credit Issue")
-        noAchivementTypeList.add("Dealer/Retailer Influenced to other brand ")
-        noAchivementTypeList.add("Quality Issue")
-
-        //new
-        noAchivementTypeList.add("Rate Higher Than Competitor")
-        noAchivementTypeList.add("Dealer/Retailer Influenced to Competitor Brand")
-        noAchivementTypeList.add("Engineer Influenced to Competitor Brand")
-        noAchivementTypeList.add("Contractor/mason Influenced to Competitor brand")
-        noAchivementTypeList.add("Pre Approved Other Brand(LGC/IP Project)")
-        noAchivementTypeList.add("Credit Facility Issue")
-        noAchivementTypeList.add("Special Discount Issue")
-        noAchivementTypeList.add("Competitor Promotional Offer")
+        noAchivementTypeList.add("Pre-approved Brand for LGC/IP Projects")
         noAchivementTypeList.add("Work-Specific Brand Preference")
-        noAchivementTypeList.add("Out of Dealer/Retail Coverage ")
-        noAchivementTypeList.add("Advanced Paid to other Brand")
-        noAchivementTypeList.add("One-Stop Purchase Preference")
-        noAchivementTypeList.add("Iconic Project Brand Influence")
-        noAchivementTypeList.add("Quality Perception")
-        noAchivementTypeList.add("Reference/Work-of-Month Influence")
-        noAchivementTypeList.add("Specific Brand Dominance")
+        noAchivementTypeList.add("Reference / Word-of-Mouth Influence")
+        noAchivementTypeList.add("Influence of Brand Used in Iconic Projects")
+        noAchivementTypeList.add("Special Promotional Offer from Competitor Brand")
+        noAchivementTypeList.add("Owner's Personal Brand Preference")
 
-        noAchivementTypeList.add("Others")
+        noAchivementTypeList.add("To Be Considered for Future Use")
+        noAchivementTypeList.add("Previous Bad Experience with Crown Cement")
+        noAchivementTypeList.add("Project On Hold/Temporary Stopped")
+
+
 
 
 
@@ -694,6 +690,7 @@ class Frag_Taged_Call_Record_Entry : Fragment(),
                     if (validationforNo()) {
                         confirmationDialog()
                     }
+
                 }
                 else if (binding.acTCallConversionStatus.text.toString().equals("Already converted site")) {
                     if (validationforBeforeConverted()) {
@@ -887,6 +884,10 @@ class Frag_Taged_Call_Record_Entry : Fragment(),
         //no
         binding.layoutTSiteNoAchReason.isErrorEnabled = false
         binding.layoutTSiteNoAchReason.error = null
+        binding.layoutTSiteSiteAddTopic.isErrorEnabled = false
+        binding.layoutTSiteSiteAddTopic.error = null
+
+
 
         if (binding.acTSiteNoAchReason.text.toString().equals("Reason of No Achievement") ||
             binding.acTSiteNoAchReason.text.toString().isEmpty()
@@ -894,7 +895,13 @@ class Frag_Taged_Call_Record_Entry : Fragment(),
             result = false
             binding.layoutTSiteNoAchReason.isErrorEnabled = true
             binding.layoutTSiteNoAchReason.error = "Reason of No Achievement is required"
-        } else {
+        }else if(binding.acTSiteNoAchReason.text.toString().equals("No") || binding.txtTSiteAddTopic.text.toString().isEmpty()) {
+            result = false
+            binding.layoutTSiteSiteAddTopic.isErrorEnabled = true
+            binding.layoutTSiteSiteAddTopic.error = "Submit the details reason for no achievement."
+        }
+
+        else {
 
             result = true
         }

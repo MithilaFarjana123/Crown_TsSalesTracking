@@ -35,9 +35,6 @@ import kotlin.collections.ArrayList
 
 class Frag_Movement_Plan_List : Fragment() {
 
-   // lateinit var rootView: View
-
-
     private var _binding: FragMovementPlanListBinding? = null
     private val binding get() = _binding!!
 
@@ -54,34 +51,7 @@ class Frag_Movement_Plan_List : Fragment() {
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View? {
-        // Inflate the layout for this fragment
-      //  rootView = inflater.inflate(R.layout.frag_movement_plan_list, container, false)
-
         _binding = FragMovementPlanListBinding.inflate(inflater, container, false)
-
-        /*
-
-        MovementViewModelFactory()
-        setupViewModel()
-
-        user = Utility.getValueByKey(requireActivity(), "username")!!
-
-        loadingAnim = Utility.baseLoadingAnimation(
-            requireActivity(),
-            Dialog(requireActivity()),
-            "P l e a s e    w a i t"
-        )
-
-        loadingAnim.show()
-        var planMonth: Int = Utility.getCurrentDate("MM")!!.toInt()
-        planMonth += 1
-
-        movementPlanList(user, Utility.getCurrentDate("yyyy").toString(), planMonth.toString())
-
-        onEventClickListener()
-
-         */
-
         return binding.root
     }
 
@@ -89,9 +59,6 @@ class Frag_Movement_Plan_List : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         setHasOptionsMenu(true)
 
-        // Use binding safely
-
-
         MovementViewModelFactory()
         setupViewModel()
 
@@ -104,25 +71,38 @@ class Frag_Movement_Plan_List : Fragment() {
         )
 
         loadingAnim.show()
-        var planMonth: Int = Utility.getCurrentDate("MM")!!.toInt()
-        planMonth += 1
 
-        movementPlanList(user, Utility.getCurrentDate("yyyy").toString(), planMonth.toString())
+        // Plan month = next month. In December this gives January of next year.
+        movementPlanList(user, planYear().toString(), planMonth().toString())
 
         onEventClickListener()
-
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
-        // Clear ViewBinding reference
         _binding = null
     }
 
+    // Year of the plan month (rolls over to next year in December)
+    private fun planYear(): Int {
+        val c = Calendar.getInstance().apply {
+            set(Calendar.DAY_OF_MONTH, 1)
+            add(Calendar.MONTH, 1)
+        }
+        return c.get(Calendar.YEAR)
+    }
+
+    // Plan month, 1..12 (January = 1 when current month is December)
+    private fun planMonth(): Int {
+        val c = Calendar.getInstance().apply {
+            set(Calendar.DAY_OF_MONTH, 1)
+            add(Calendar.MONTH, 1)
+        }
+        return c.get(Calendar.MONTH) + 1
+    }
+
     private fun onEventClickListener() {
-
         binding.fabSubmit.setOnClickListener {
-
             confirmDialog()
         }
     }
@@ -147,25 +127,23 @@ class Frag_Movement_Plan_List : Fragment() {
                             planList = arrayListOf()
                             planList.addAll(res.data)
                             appStatus = res.plnStatus.toString()
-                            var plnStatus = res.plnStatus.toString()
+
                             if (res.plnStatus == "Approved") {
                                 binding.listStatus.setText("Your movement plan has been approved.")
                                 binding.listStatus.setTextColor(Color.parseColor("#007D4C"))
 
                                 binding.fabSubmit.visibility = View.GONE
-                            }else if (res.plnStatus == "" ){
+                            } else if (res.plnStatus == "") {
                                 binding.listStatus.setText("Please submit your movement plan.")
 
-                            }else if(res.plnStatus == "Submitted"){
+                            } else if (res.plnStatus == "Submitted") {
                                 binding.listStatus.setText("Your movement plan is not approved yet.")
                                 binding.fabSubmit.visibility = View.GONE
 
                                 binding.listStatus.setTextColor(Color.parseColor("#FC9E14"))
-
-
                             }
 
-                            loadMovementDateInfo(res.data,res.plnStatus.toString())
+                            loadMovementDateInfo(res.data, res.plnStatus.toString())
 
                         } else {
                             binding.fabSubmit.visibility = View.GONE
@@ -186,20 +164,18 @@ class Frag_Movement_Plan_List : Fragment() {
                 }
                 Status.ERROR -> {
                     loadingAnim.dismiss()
-                    //todo was not commented out
-                 //   binding.fabApprove.visibility = View.GONE
                     Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
                 }
             }
         }
     }
 
-    private fun loadMovementDateInfo(dataList: ArrayList<MovementPlanChild1>,planStatus: String) {
+    private fun loadMovementDateInfo(dataList: ArrayList<MovementPlanChild1>, planStatus: String) {
 
         if (dataList.size > 0) {
 
             binding.rvEmpMovementL.visibility = View.VISIBLE
-            val itemAdapter = MovementAppChildOneAdapter(dataList,planStatus)
+            val itemAdapter = MovementAppChildOneAdapter(dataList, planStatus)
             val manager = LinearLayoutManager(requireContext(), LinearLayoutManager.VERTICAL, false)
             binding.rvEmpMovementL.layoutManager = manager
             binding.rvEmpMovementL.adapter = itemAdapter
@@ -227,9 +203,7 @@ class Frag_Movement_Plan_List : Fragment() {
                 override fun OnClick(v: View?, position: Int) {
                 }
             })
-        }
-
-        else {
+        } else {
             binding.rvEmpMovementL.visibility = View.GONE
             binding.fabSubmit.visibility = View.GONE
         }
@@ -255,14 +229,9 @@ class Frag_Movement_Plan_List : Fragment() {
         btnMoveConfirm.setOnClickListener { view1: View? ->
 
             dialog.hide()
-            var submitedMonth: Int = Utility.getCurrentDate("MM")!!.toInt()
-            submitedMonth += 1
 
-            submitMovementPlan(
-                user,
-                Utility.getCurrentDate("yyyy").toString(),
-                submitedMonth.toString()
-            )
+            // Submit the same plan month / year that is loaded on this screen
+            submitMovementPlan(user, planYear().toString(), planMonth().toString())
         }
     }
 
@@ -306,8 +275,6 @@ class Frag_Movement_Plan_List : Fragment() {
                     }
                     Status.ERROR -> {
                         loadingAnim.dismiss()
-                        //todo was not commented out
-                       // binding.fabApprove.visibility = View.GONE
                         Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
                     }
                 }
@@ -315,8 +282,7 @@ class Frag_Movement_Plan_List : Fragment() {
     }
 
 
-
-    //toolbar home
+    // Toolbar home
     override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
         inflater.inflate(R.menu.toolbar_menu, menu)
     }
@@ -324,7 +290,6 @@ class Frag_Movement_Plan_List : Fragment() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
             R.id.action_home -> {
-                //  Toast.makeText(requireContext(), "Home clicked", Toast.LENGTH_SHORT).show()
                 val navController =
                     requireActivity().findNavController(R.id.nav_host_fragment)
                 navController.navigate(R.id.nav_dashboard)

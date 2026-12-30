@@ -1577,38 +1577,6 @@ class frag_Live_Attendance1 : Fragment() {
                 }
 
 
-                /*
-                               if (!(att.intime!!.isEmpty()) && !(att.intime.equals(""))) {
-                                   val emp = getValueByKey(requireActivity(), "username")
-                                   val imName = emp + getCurrentDate("yyyyMMdd") + "out"
-                                   //  val tempUri = getImageUri(requireContext(), selectedImage!!, imName)
-                                   //   finalFile = File(getRealPathFromURI(tempUri)!!)
-                                   //  binding.imgSetPic.setImageBitmap(selectedImage)
-
-
-
-
-
-
-
-
-                                   attendanceUpdate(
-                                       emp!!, getCurrentDate("yyyy-MM-dd").toString(),
-                                       getCurrentDate("yyyy-MM-dd HH:mm:ss").toString() + ".000",
-                                       att.shift_no.toString(),
-                                       att.shift.toString(),
-                                       File(finalFile.toString()),
-                                       latitude.toString(),
-                                       longitude.toString()
-                                   )
-                               }
-
-
-                */
-
-
-
-
 //todo new
                 getFreshLocation {
 
@@ -1647,86 +1615,6 @@ class frag_Live_Attendance1 : Fragment() {
                         }
                     }
                 }
-//todo my code start
-                /*
-                //checkout
-                if (!(att.intime!!.isEmpty()) && !(att.intime.equals(""))) {
-                    val emp = getValueByKey(requireActivity(), "username")
-                    val imName = emp + getCurrentDate("yyyyMMdd") + "out"
-                    // val tempUri = getImageUri(requireContext(), selectedImage!!, imName)
-                    // finalFile = File(getRealPathFromURI(tempUri)!!)
-                    // binding.imgSetPic.setImageBitmap(selectedImage)
-
-
-
-
-
-
-
-
-                    attendanceUpdate(
-                        emp!!, getCurrentDate("yyyy-MM-dd").toString(),
-                        getCurrentDate("yyyy-MM-dd HH:mm:ss").toString() + ".000",
-                        att.shift_no.toString(),
-                        att.shift.toString(),
-                        File(finalFile.toString()),
-                        latitude.toString(),
-                        longitude.toString()
-                    )
-
-
-
-
-                }
-                //check in
-                else {
-                    val empI = getValueByKey(requireActivity(), "username")
-                    val imName = empI + getCurrentDate("yyyyMMdd") + "in"
-
-
-
-
-                    //  val tempUri = getImageUri(requireContext(), selectedImage!!, imName)
-                    //   finalFile = File(getRealPathFromURI(tempUri)!!)
-                    // binding.imgSetPic.setImageBitmap(selectedImage)
- //todo here will check the lat lon with the login lat lon
-                    val loginlat = Utility.getUserInfo(requireActivity())!!.attLat
-                    val loginlon = Utility.getUserInfo(requireActivity())!!.attLon
-
-
-
-
-                    if (loginlat != null) {
-                        if (loginlon != null) {
-                            exactLocationRestriction(loginlat,loginlon)
-                        }
-                    }
-
-
-
-
-                    /*
-                                   attendanceEntry(
-                                       empI!!,
-                                       getCurrentDate("yyyy-MM-dd").toString(),
-                                       getCurrentDate("yyyy-MM-dd HH:mm:ss").toString() + ".000",
-                                       att.shift_no.toString(),
-                                       att.shift.toString(),
-                                       File(finalFile.toString()),
-                                       latitude.toString(),
-                                       longitude.toString()
-                                   )
-
-
-
-
-                    */
-                }
-
-
-                 */
-//todo my code end
-
 
             }
 

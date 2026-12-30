@@ -375,7 +375,9 @@ class Frag_TeamLead_CallRecord : Fragment() {
                                         activity?.let {
                                             Utility.storeKeyValue(it, "conCode", index.partyCode)
                                         }
+
                                         //   Utility.storeKeyValue(requireActivity(),"conCode",index.partyCode)
+
 
                                         activity?.let {
                                             Utility.storeKeyValue(it, "conName", index.partyName)

@@ -1924,6 +1924,8 @@ class Frag_Contractor_Add_Update : Fragment() {
             binding.txtConName.setText(other.contactPerson.toString())
             binding.txtPreAddress.setText(other.partyAdd1.toString())
             binding.txtPerAddress.setText(other.permAdd.toString())
+            var nid = other.nidNo.toString()
+            var a = nid
             binding.txtNIDNUm.setText(other.nidNo.toString())
 
 

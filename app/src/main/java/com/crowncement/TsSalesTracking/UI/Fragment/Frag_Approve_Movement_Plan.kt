@@ -34,7 +34,7 @@ import kotlin.collections.ArrayList
 
 
 class Frag_Approve_Movement_Plan : Fragment() {
- //   lateinit var rootView: View
+
     private var _binding: FragApproveMovementPlanBinding? = null
     private val binding get() = _binding!!
 
@@ -52,42 +52,14 @@ class Frag_Approve_Movement_Plan : Fragment() {
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View? {
-        // Inflate the layout for this fragment
-      //  rootView = inflater.inflate(R.layout.frag_approve_movement_plan, container, false)
         _binding = FragApproveMovementPlanBinding.inflate(inflater, container, false)
-
-/*
-        MovementViewModelFactory()
-        setupViewModel()
-
-        user = Utility.getValueByKey(requireActivity(), "username")!!
-
-        loadingAnim = Utility.baseLoadingAnimation(
-            requireActivity(),
-            Dialog(requireActivity()),
-            "P l e a s e    w a i t"
-        )
-
-        //zonalJuniorList("E11-001982", Utility.getCurrentDate("yyyy-MM-dd HH:mm:ss").toString())
-        zonalJuniorList(user, getCurrentDate("yyyy-MM-dd HH:mm:ss").toString())
-
-
-        binding.fabApprove.setOnClickListener {
-
-            confirmDialog()
-        }
-
- */
-
         return binding.root
-
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         setHasOptionsMenu(true)
 
-        // Use binding safely
         MovementViewModelFactory()
         setupViewModel()
 
@@ -99,20 +71,34 @@ class Frag_Approve_Movement_Plan : Fragment() {
             "P l e a s e    w a i t"
         )
 
-        //zonalJuniorList("E11-001982", Utility.getCurrentDate("yyyy-MM-dd HH:mm:ss").toString())
         zonalJuniorList(user, getCurrentDate("yyyy-MM-dd HH:mm:ss").toString())
 
-
         binding.fabApprove.setOnClickListener {
-
             confirmDialog()
         }
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
-        // Clear ViewBinding reference
         _binding = null
+    }
+
+    // Year of the plan month (rolls over to next year in December)
+    private fun planYear(): Int {
+        val c = Calendar.getInstance().apply {
+            set(Calendar.DAY_OF_MONTH, 1)
+            add(Calendar.MONTH, 1)
+        }
+        return c.get(Calendar.YEAR)
+    }
+
+    // Plan month, 1..12 (January = 1 when current month is December)
+    private fun planMonth(): Int {
+        val c = Calendar.getInstance().apply {
+            set(Calendar.DAY_OF_MONTH, 1)
+            add(Calendar.MONTH, 1)
+        }
+        return c.get(Calendar.MONTH) + 1
     }
 
     private fun setupViewModel() {
@@ -171,16 +157,20 @@ class Frag_Approve_Movement_Plan : Fragment() {
 
                     val empId = empList[position].empId
 
-                    val appMonth: Int = getCurrentDate("MM")!!.toInt() + 1
+                    // Plan month / year (December -> January of next year)
+                    val appYear = planYear()
+                    val appMonth = planMonth()
 
-                    binding.txtSelectedUser.text =Utility.changeDateFormat(appMonth.toString(),"MM","MMM") +" Movement Plan of: \n" + empList[position].empName
+                    // Zero-padded month so the "MM" format parses it (1 -> 01 -> Jan)
+                    binding.txtSelectedUser.text =
+                        Utility.changeDateFormat(String.format("%02d", appMonth), "MM", "MMM") +
+                                " Movement Plan of: \n" + empList[position].empName
 
                     binding.fabApprove.visibility = View.VISIBLE
 
                     loadingAnim.show()
 
-                    movementPlanList(empId.toString(),getCurrentDate("yyyy").toString(),appMonth.toString())
-
+                    movementPlanList(empId.toString(), appYear.toString(), appMonth.toString())
                 }
             })
         }
@@ -199,12 +189,11 @@ class Frag_Approve_Movement_Plan : Fragment() {
                             planList = arrayListOf()
                             planList.addAll(res.data)
                             moveNo = res.trnNo.toString()
-                            appStatus=res.plnStatus.toString()
-                            if (appStatus== "Approved") {
+                            appStatus = res.plnStatus.toString()
+                            if (appStatus == "Approved") {
                                 binding.fabApprove.visibility = View.GONE
                             }
-                            loadMovementDateInfo(res.data,res.plnStatus.toString())
-
+                            loadMovementDateInfo(res.data, res.plnStatus.toString())
 
                         } else {
                             binding.fabApprove.visibility = View.GONE
@@ -216,7 +205,7 @@ class Frag_Approve_Movement_Plan : Fragment() {
                                 0
                             )
                             val noDataList: ArrayList<MovementPlanChild1> = ArrayList()
-                            loadMovementDateInfo(noDataList,"")
+                            loadMovementDateInfo(noDataList, "")
                         }
 
                         loadingAnim.dismiss()
@@ -234,12 +223,12 @@ class Frag_Approve_Movement_Plan : Fragment() {
         }
     }
 
-    private fun loadMovementDateInfo(dataList: ArrayList<MovementPlanChild1>, planStatus:String) {
+    private fun loadMovementDateInfo(dataList: ArrayList<MovementPlanChild1>, planStatus: String) {
 
         if (dataList.size > 0) {
 
             binding.rvEmpMovement.visibility = View.VISIBLE
-            val itemAdapter = MovementAppChildOneAdapter(dataList,planStatus)
+            val itemAdapter = MovementAppChildOneAdapter(dataList, planStatus)
             val manager = LinearLayoutManager(requireContext(), LinearLayoutManager.VERTICAL, false)
             binding.rvEmpMovement.layoutManager = manager
             binding.rvEmpMovement.adapter = itemAdapter
@@ -253,7 +242,7 @@ class Frag_Approve_Movement_Plan : Fragment() {
                 override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
                     if (newState == RecyclerView.SCROLL_STATE_IDLE) {
                         binding.fabApprove.show()
-                        if (appStatus== "Approved") {
+                        if (appStatus == "Approved") {
                             binding.fabApprove.visibility = View.GONE
                         }
                         super.onScrollStateChanged(recyclerView, newState)
@@ -268,9 +257,7 @@ class Frag_Approve_Movement_Plan : Fragment() {
                 override fun OnClick(v: View?, position: Int) {
                 }
             })
-        }
-
-        else {
+        } else {
             binding.rvEmpMovement.visibility = View.GONE
             binding.fabApprove.visibility = View.GONE
         }
@@ -348,7 +335,7 @@ class Frag_Approve_Movement_Plan : Fragment() {
     }
 
 
-    //toolbar home
+    // Toolbar home
     override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
         inflater.inflate(R.menu.toolbar_menu, menu)
     }
@@ -356,7 +343,6 @@ class Frag_Approve_Movement_Plan : Fragment() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
             R.id.action_home -> {
-                //  Toast.makeText(requireContext(), "Home clicked", Toast.LENGTH_SHORT).show()
                 val navController =
                     requireActivity().findNavController(R.id.nav_host_fragment)
                 navController.navigate(R.id.nav_dashboard)

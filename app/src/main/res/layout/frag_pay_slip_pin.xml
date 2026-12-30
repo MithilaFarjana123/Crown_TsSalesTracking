@@ -64,13 +64,29 @@
                 app:cardBackgroundColor="#f7e4e1"
                 app:cardCornerRadius="10dp">
 
+<!--                <EditText-->
+<!--                    android:id="@+id/pin1"-->
+<!--                    android:layout_width="match_parent"-->
+<!--                    android:layout_height="match_parent"-->
+<!--                    android:gravity="center"-->
+<!--                    android:inputType="numberPassword"-->
+<!--                    android:maxLength="1" />-->
+
                 <EditText
                     android:id="@+id/pin1"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
+                    android:background="@null"
                     android:gravity="center"
                     android:inputType="numberPassword"
-                    android:maxLength="1" />
+                    android:maxLength="1"
+                    android:singleLine="true"
+                    android:textColor="@android:color/black"
+                    android:textSize="24sp"
+                    android:textStyle="bold"
+                    android:importantForAutofill="no"
+                    android:selectAllOnFocus="true"
+                    android:imeOptions="actionNext" />
 
             </androidx.cardview.widget.CardView>
 
@@ -84,14 +100,31 @@
                 android:layout_height="70dp"
                 app:cardBackgroundColor="#f7e4e1"
                 app:cardCornerRadius="10dp">
+
+<!--                <EditText-->
+<!--                    android:id="@+id/pin2"-->
+<!--                    android:layout_width="match_parent"-->
+<!--                    android:layout_height="match_parent"-->
+<!--                    android:gravity="center"-->
+<!--                    android:inputType="numberPassword"-->
+<!--                    android:maxLength="1" />-->
 
                 <EditText
                     android:id="@+id/pin2"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
+                    android:background="@null"
                     android:gravity="center"
                     android:inputType="numberPassword"
-                    android:maxLength="1" />
+                    android:maxLength="1"
+                    android:singleLine="true"
+                    android:textColor="@android:color/black"
+                    android:textSize="24sp"
+                    android:textStyle="bold"
+                    android:importantForAutofill="no"
+                    android:selectAllOnFocus="true"
+                    android:imeOptions="actionNext" />
+
 
             </androidx.cardview.widget.CardView>
 
@@ -105,14 +138,31 @@
                 android:layout_height="70dp"
                 app:cardBackgroundColor="#f7e4e1"
                 app:cardCornerRadius="10dp">
+
+<!--                <EditText-->
+<!--                    android:id="@+id/pin3"-->
+<!--                    android:layout_width="match_parent"-->
+<!--                    android:layout_height="match_parent"-->
+<!--                    android:gravity="center"-->
+<!--                    android:inputType="numberPassword"-->
+<!--                    android:maxLength="1" />-->
 
                 <EditText
                     android:id="@+id/pin3"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
+                    android:background="@null"
                     android:gravity="center"
                     android:inputType="numberPassword"
-                    android:maxLength="1" />
+                    android:maxLength="1"
+                    android:singleLine="true"
+                    android:textColor="@android:color/black"
+                    android:textSize="24sp"
+                    android:textStyle="bold"
+                    android:importantForAutofill="no"
+                    android:selectAllOnFocus="true"
+                    android:imeOptions="actionNext" />
+
 
             </androidx.cardview.widget.CardView>
 
@@ -127,13 +177,30 @@
                 app:cardBackgroundColor="#f7e4e1"
                 app:cardCornerRadius="10dp">
 
+<!--                <EditText-->
+<!--                    android:id="@+id/pin4"-->
+<!--                    android:layout_width="match_parent"-->
+<!--                    android:layout_height="match_parent"-->
+<!--                    android:gravity="center"-->
+<!--                    android:inputType="numberPassword"-->
+<!--                    android:maxLength="1" />-->
+
                 <EditText
                     android:id="@+id/pin4"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
+                    android:background="@null"
                     android:gravity="center"
                     android:inputType="numberPassword"
-                    android:maxLength="1" />
+                    android:maxLength="1"
+                    android:singleLine="true"
+                    android:textColor="@android:color/black"
+                    android:textSize="24sp"
+                    android:textStyle="bold"
+                    android:importantForAutofill="no"
+                    android:selectAllOnFocus="true"
+                    android:imeOptions="actionNext" />
+
 
             </androidx.cardview.widget.CardView>
 

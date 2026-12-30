@@ -127,6 +127,8 @@ class RetailerViewModel : ViewModel() {
         return dealerListMutableLiveData!!
     }
 
+
+    //todo used for customerlist other customer
     fun getOtherList(
         country: String,
         division: String,

@@ -256,8 +256,13 @@ object RetailerRepository {
             MutableLiveData<Resource<OtherCustomerResponse>>()
 
         try {
-            val service: GetDataService = RetrofitClientInstance.retrofitInstanceTS.create(
+          /*  val service: GetDataService = RetrofitClientInstance.retrofitInstanceTS.create(
                 GetDataService::class.java
+
+           */
+                val service: GetDataService = RetrofitClientInstance.retrofitInstanceTS.create(
+                    GetDataService::class.java
+
             )
             service.getOtherCustomerList(count, div, dis, tha, xc)
                 ?.toObservable()

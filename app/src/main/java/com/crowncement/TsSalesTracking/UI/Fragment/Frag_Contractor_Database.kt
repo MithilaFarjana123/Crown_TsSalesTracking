@@ -438,6 +438,9 @@ class Frag_Contractor_Database : Fragment() {
                         binding.acClient2.text.toString()
                     )
                     prepareOtherObject(items[position], requireActivity())
+                    var a =  prepareOtherObject(items[position], requireActivity())
+                    var b = a
+
 
                     val navController = requireActivity().findNavController(R.id.nav_host_fragment)
                     navController.navigate(R.id.nav_contractor_add_update)

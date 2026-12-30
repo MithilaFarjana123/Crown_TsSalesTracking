@@ -200,7 +200,7 @@ class Frag_Demo_Site_Home : Fragment() {
         division = Utility.getValueByKey(requireActivity(), "selectedDivision").toString()
         district = Utility.getValueByKey(requireActivity(), "selectedDistrict").toString()
         thana = Utility.getValueByKey(requireActivity(), "selectedThana").toString()
-      //  getOtherCustomerList("Bangladesh",division,district,"","")
+        //  getOtherCustomerList("Bangladesh",division,district,"","")
 
 
 
@@ -222,7 +222,7 @@ class Frag_Demo_Site_Home : Fragment() {
 
         getOtherCustomerListforTagged(siteinfo.siteNumber.toString(),"")
         getSiteVrfInfo(siteinfo.siteNumber.toString())
-     ///////   siteNumber
+        ///////   siteNumber
 
 
         onClickListener()
@@ -284,44 +284,44 @@ class Frag_Demo_Site_Home : Fragment() {
     //todo end
 
 
-     //todo 150m xheck for site varification
-     fun exactLocationRestrictionSitevarification(destinationLat:Double,destinationLon:Double,profile: Data){
-         getLastLocations()
-         val distance=getDistance(destinationLat,destinationLon,latitude,longitude)
-         val disInMeter= String.format("%.2f", distance)
+    //todo 150m xheck for site varification
+    fun exactLocationRestrictionSitevarification(destinationLat:Double,destinationLon:Double,profile: Data){
+        getLastLocations()
+        val distance=getDistance(destinationLat,destinationLon,latitude,longitude)
+        val disInMeter= String.format("%.2f", distance)
 
 
-         if(siteinfo.siteImage.toString()!=""){
-             if(distance<=profile.fence_distance){
-                 binding.txtDestination.visibility=View.GONE
+        if(siteinfo.siteImage.toString()!=""){
+            if(distance<=profile.fence_distance){
+                binding.txtDestination.visibility=View.GONE
 
-                   val navController = requireActivity().findNavController(R.id.nav_host_fragment)
-                   navController.navigate(R.id.nav_teamlead_Visit)
+                val navController = requireActivity().findNavController(R.id.nav_host_fragment)
+                navController.navigate(R.id.nav_teamlead_Visit)
 
-          //       QuickVisitDialog()
+                //       QuickVisitDialog()
 
-                 //addQuickVisit(selectedCustomer)
-             }
-             else{
-                 binding.txtDestination.visibility=View.VISIBLE
-                 val mess="Your are $disInMeter meter away from the destination current location is $latitude,$longitude, please go to the $selectedCustomer ($SiteCode) closest location within ${profile.fence_distance} meter and try again"
-                 binding.txtDestination.text= mess
-                 val showDialog:Dialog= distanceWarning(requireActivity(),Dialog(requireContext()),mess)
-                 showDialog.show()
+                //addQuickVisit(selectedCustomer)
+            }
+            else{
+                binding.txtDestination.visibility=View.VISIBLE
+                val mess="Your are $disInMeter meter away from the destination current location is $latitude,$longitude, please go to the $selectedCustomer ($SiteCode) closest location within ${profile.fence_distance} meter and try again"
+                binding.txtDestination.text= mess
+                val showDialog:Dialog= distanceWarning(requireActivity(),Dialog(requireContext()),mess)
+                showDialog.show()
 
-             }
-         }else{
+            }
+        }else{
 
-             Utility.getBaseMessage(requireActivity(),
-                 "Warning ",
-                 "Please add site image first then try to verify. ",
-                 R.drawable.error_white,
-                 0
-             )
+            Utility.getBaseMessage(requireActivity(),
+                "Warning ",
+                "Please add site image first then try to verify. ",
+                R.drawable.error_white,
+                0
+            )
 
-         }
+        }
 
-     }
+    }
 
 
 
@@ -585,12 +585,12 @@ class Frag_Demo_Site_Home : Fragment() {
 
             openDialer(contact)
 
-        // openDialer("01335094919")
+            // openDialer("01335094919")
 
         }
 
         binding.txtSiteName.text = "Site Code: " + name
-      //  binding.txtSiteSize.text = "Total area: $area"
+        //  binding.txtSiteSize.text = "Total area: $area"
         binding.txtSiteAddress.text = "Address: $address"
         binding.txtsiteType.text = "Site Type: $type"+ " | "+"Total area: $area"
         if(status=="Yes"||status=="Already converted site"){
@@ -631,17 +631,19 @@ class Frag_Demo_Site_Home : Fragment() {
     fun onClickListener() {
 
         binding.cardsiteMap.setOnClickListener {
-            getSavedSiteList("Bangladesh",division,district,"","")
+          //  getSavedSiteList("Bangladesh",division,district,"","")
+            getSavedSiteList("Bangladesh",division,district,thana,"")
 
-           // shoSiteLocation(pointList)
+            thana
+            // shoSiteLocation(pointList)
         }
 
         binding.carddemoSitequickVisit.setOnClickListener {
             val userInfo: Data = Utility.getUserInfo(requireActivity())!!
 
-                exactLocationRestriction(siteSavedlatitude,siteSavedlongitude,userInfo)
+            exactLocationRestriction(siteSavedlatitude,siteSavedlongitude,userInfo)
 
-         //   QuickVisitDialog()
+            //   QuickVisitDialog()
 
         }
 
@@ -652,7 +654,7 @@ class Frag_Demo_Site_Home : Fragment() {
 
             val navController =
                 requireActivity().findNavController(R.id.nav_host_fragment)
-                navController.navigate(R.id.nav_site_update)
+            navController.navigate(R.id.nav_site_update)
             //  navController.navigate(R.id.nav_demo_siteentry)
         }
 
@@ -675,8 +677,8 @@ class Frag_Demo_Site_Home : Fragment() {
         }
 
         binding.cardRefCallrecord.setOnClickListener {
-                    val navController = requireActivity().findNavController(R.id.nav_host_fragment)
-                    navController.navigate(R.id.nav_ref_callrecord)
+            val navController = requireActivity().findNavController(R.id.nav_host_fragment)
+            navController.navigate(R.id.nav_ref_callrecord)
         }
 
 
@@ -687,7 +689,7 @@ class Frag_Demo_Site_Home : Fragment() {
         }
 
 
-   //     binding.carddemoSiteVerfication.visibility = View.GONE
+        //     binding.carddemoSiteVerfication.visibility = View.GONE
 
         binding.carddemoSiteVerfication.setOnClickListener {
             val userInfo: Data = Utility.getUserInfo(requireActivity())!!
@@ -710,7 +712,7 @@ class Frag_Demo_Site_Home : Fragment() {
                 getLastLocations()
             }
 
-           // openCamera()
+            // openCamera()
             captureImage(REQUEST_IMAGE_CAPTURE)
 
         }
@@ -880,8 +882,8 @@ class Frag_Demo_Site_Home : Fragment() {
             .setView(binding.root)
             .create()
         dialog.show()
-       // binding.tvTitle.text = "Custom Title"
-       // binding.tvMessage.text = "This is a custom message."
+        // binding.tvTitle.text = "Custom Title"
+        // binding.tvMessage.text = "This is a custom message."
         binding.btnClose.setOnClickListener {
             // Handle button click
             dialog.dismiss()
@@ -889,7 +891,7 @@ class Frag_Demo_Site_Home : Fragment() {
 
         binding.imgConfirm.setOnClickListener {
             // Handle button click
-           dialog.dismiss()
+            dialog.dismiss()
             captureImage(Vis_PIC_CAMERA_REQ_CODE)
 
 //            val navController =
@@ -1114,7 +1116,7 @@ class Frag_Demo_Site_Home : Fragment() {
                         longitude = location.longitude
                         Log.d(TAG, "onLocationResult: $latitude | $longitude")
                         if (latitude.toString().isNotEmpty()) {
-                          //  binding.locationStatus.visibility = View.VISIBLE
+                            //  binding.locationStatus.visibility = View.VISIBLE
                             _binding?.locationStatus?.visibility = View.VISIBLE
                         }
                     }
@@ -1321,7 +1323,7 @@ class Frag_Demo_Site_Home : Fragment() {
                                         activity?.let {
                                             Utility.storeKeyValue(it, "conCode", index.partyCode)
                                         }
-                                         //   Utility.storeKeyValue(requireActivity(),"conCode",index.partyCode)
+                                        //   Utility.storeKeyValue(requireActivity(),"conCode",index.partyCode)
 
                                         activity?.let {
                                             Utility.storeKeyValue(it, "conName", index.partyName)
@@ -1472,7 +1474,7 @@ class Frag_Demo_Site_Home : Fragment() {
             storageDir /* directory */
         ).apply {
             // Save a file: path for use with ACTION_VIEW intents
-         //   currentPhotoPath = absolutePath
+            //   currentPhotoPath = absolutePath
 
             if(requestCode==REQUEST_IMAGE_CAPTURE){
                 currentPhotoPath = absolutePath
@@ -1566,9 +1568,9 @@ class Frag_Demo_Site_Home : Fragment() {
     @RequiresApi(Build.VERSION_CODES.O)
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-     //   if (requestCode == REQUEST_IMAGE_CAPTURE && resultCode == RESULT_OK) {
+        //   if (requestCode == REQUEST_IMAGE_CAPTURE && resultCode == RESULT_OK) {
 
-            Log.e("IMAGE", "Image saved to $currentPhotoPath")
+        Log.e("IMAGE", "Image saved to $currentPhotoPath")
 
         if (resultCode == RESULT_OK) {
 
@@ -1663,7 +1665,7 @@ class Frag_Demo_Site_Home : Fragment() {
                         cardFile.add(sitefinalFile)
 
                         val bitmap = BitmapFactory.decodeFile(imgFile.absolutePath)
-                       // binding.tsSiteImage.setImageBitmap(bitmap)
+                        // binding.tsSiteImage.setImageBitmap(bitmap)
 
 
                         if (latitude == 0.0) {
@@ -1712,7 +1714,7 @@ class Frag_Demo_Site_Home : Fragment() {
 
     }
 
-//todo site progress img
+    //todo site progress img
     private fun uploadCustomerDoc(
         user_id: String,
         party_code: String,
@@ -1862,8 +1864,8 @@ class Frag_Demo_Site_Home : Fragment() {
 
                                 for (values in otherCustomerList) {
 
-                                       // latlonlist.add(values.partyLon)
-                                //    pointList.add(values.partyLon?.toInt(),values.partyLat.toDouble())
+                                    // latlonlist.add(values.partyLon)
+                                    //    pointList.add(values.partyLon?.toInt(),values.partyLat.toDouble())
                                     pointList.add(LatLngList(
                                         values.siteNumber!!.toString(),
                                         values.siteAdd!!.toString(),
@@ -1872,7 +1874,7 @@ class Frag_Demo_Site_Home : Fragment() {
 
                                 }
 
-                               // liveLocationBottomSheet(pointList)
+                                // liveLocationBottomSheet(pointList)
 
                                 showSiteLocation(pointList)
                             }
@@ -1891,128 +1893,128 @@ class Frag_Demo_Site_Home : Fragment() {
     }
 
 
-//todo all site map
+    //todo all site map
     @SuppressLint("ResourceType", "MissingInflatedId")
     private fun showSiteLocation(data: ArrayList<LatLngList>) {
-    val v: View = layoutInflater.inflate(R.layout.emp_tracking, null)
+        val v: View = layoutInflater.inflate(R.layout.emp_tracking, null)
 //        val dialog = BottomSheetDialog(requireContext())
 
-    val dialog = Dialog(v.context, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
-    //dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-    // Objects.requireNonNull(dialog.window)?.setSoftInputMode(WindowManager.LayoutParams.FILL_PARENT)
+        val dialog = Dialog(v.context, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        //dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        // Objects.requireNonNull(dialog.window)?.setSoftInputMode(WindowManager.LayoutParams.FILL_PARENT)
 
-    dialog.setContentView(v)
-    val heading: TextView = v.findViewById(R.id.location_heading)
-    val txtLocationTrackingCancel: TextView = v.findViewById(R.id.txtLocationTrackingCancel)
-    val txtTrackingLocationMessage: TextView = v.findViewById(R.id.txtTrackingLocationMessage)
-    val tracking_map_view: MapView = v.findViewById(R.id.tracking_map_view)
+        dialog.setContentView(v)
+        val heading: TextView = v.findViewById(R.id.location_heading)
+        val txtLocationTrackingCancel: TextView = v.findViewById(R.id.txtLocationTrackingCancel)
+        val txtTrackingLocationMessage: TextView = v.findViewById(R.id.txtTrackingLocationMessage)
+        val tracking_map_view: MapView = v.findViewById(R.id.tracking_map_view)
 
-    heading.text = "Nearby Site Location"
-
-
-    if (latitude == 0.0) {
-        getLastLocation()
-
-    }
+        heading.text = "Nearby Site Location"
 
 
-    if (data.size > 0 && data.size > 1) {
-
-
-    } else {
-
-        txtTrackingLocationMessage.text = "Site Location : Sorry, no data found"
-    }
-
-    dialog.setContentView(v)
-    dialog.setCancelable(true)
-    dialog.show()
-
-
-    // val googleMap: GoogleMap
-    MapsInitializer.initialize(requireActivity())
-
-    tracking_map_view.onCreate(dialog.onSaveInstanceState())
-    tracking_map_view.onResume() // needed to get the map to display immediately
-
-
-    tracking_map_view.getMapAsync { googleMap ->
-
-        googleMap.clear()
-
-        val pointList: ArrayList<LatLng> = ArrayList()
-
-        for (z in 0 until data.size) {
-
-            val point = LatLng(data.get(z).partyLat!!, data.get(z).partyLon!!)
-
-            pointList.add(point)
-            //    val t=Utility.changeDateFormat(data.get(z).partyLat.toString(),"yyyy-MM-dd HH:mm:ss","hh:mm:ss a")
-            //    Log.d("Tracking", "Time : $t")
-            //   Log.d("Tracking", "Address :"+getAddress(point))
-
-            //todo current
-            googleMap.addMarker(
-                MarkerOptions()
-                    .icon(BitmapFromVector(requireContext(), R.drawable.ic_location_red))
-                    .position(currentLocation!!)
-                    .title(siteinfo.siteAdd + "(" + siteinfo.siteNumber + ")")
-            )
-
-
-            //todo current end
-
-            googleMap.addMarker(
-                MarkerOptions()
-                    .icon(BitmapFromVector(requireContext(), R.drawable.baseline_home_24))
-                    .position(point)
-                    // .title(t.toString()+"("+getAddress(point)!!.split(",")[1]+")")
-                    //  .title(t.toString())
-                    .title(
-                        data.get(z).siteAdd!! + "(" +
-                                data.get(z).siteNumber!! + ")"
-                    )
-
-            )?.showInfoWindow()
+        if (latitude == 0.0) {
+            getLastLocation()
 
         }
 
-        if (pointList.size > 0 && pointList.size > 1) {
+
+        if (data.size > 0 && data.size > 1) {
 
 
-            if (currentLocation.latitude.toString() != "") {
-                currentLocation?.let { loc ->
-                    val update = CameraUpdateFactory.newLatLngZoom(loc, 15f)
-                    googleMap.animateCamera(update)
+        } else {
+
+            txtTrackingLocationMessage.text = "Site Location : Sorry, no data found"
+        }
+
+        dialog.setContentView(v)
+        dialog.setCancelable(true)
+        dialog.show()
+
+
+        // val googleMap: GoogleMap
+        MapsInitializer.initialize(requireActivity())
+
+        tracking_map_view.onCreate(dialog.onSaveInstanceState())
+        tracking_map_view.onResume() // needed to get the map to display immediately
+
+
+        tracking_map_view.getMapAsync { googleMap ->
+
+            googleMap.clear()
+
+            val pointList: ArrayList<LatLng> = ArrayList()
+
+            for (z in 0 until data.size) {
+
+                val point = LatLng(data.get(z).partyLat!!, data.get(z).partyLon!!)
+
+                pointList.add(point)
+                //    val t=Utility.changeDateFormat(data.get(z).partyLat.toString(),"yyyy-MM-dd HH:mm:ss","hh:mm:ss a")
+                //    Log.d("Tracking", "Time : $t")
+                //   Log.d("Tracking", "Address :"+getAddress(point))
+
+                //todo current
+                googleMap.addMarker(
+                    MarkerOptions()
+                        .icon(BitmapFromVector(requireContext(), R.drawable.ic_location_red))
+                        .position(currentLocation!!)
+                        .title(siteinfo.siteAdd + "(" + siteinfo.siteNumber + ")")
+                )
+
+
+                //todo current end
+
+                googleMap.addMarker(
+                    MarkerOptions()
+                        .icon(BitmapFromVector(requireContext(), R.drawable.baseline_home_24))
+                        .position(point)
+                        // .title(t.toString()+"("+getAddress(point)!!.split(",")[1]+")")
+                        //  .title(t.toString())
+                        .title(
+                            data.get(z).siteAdd!! + "(" +
+                                    data.get(z).siteNumber!! + ")"
+                        )
+
+                )?.showInfoWindow()
+
+            }
+
+            if (pointList.size > 0 && pointList.size > 1) {
+
+
+                if (currentLocation.latitude.toString() != "") {
+                    currentLocation?.let { loc ->
+                        val update = CameraUpdateFactory.newLatLngZoom(loc, 15f)
+                        googleMap.animateCamera(update)
+                    }
+                } else {
+                    googleMap.moveCamera(CameraUpdateFactory.newLatLngZoom(pointList[0], 15f))
                 }
-            } else {
-                googleMap.moveCamera(CameraUpdateFactory.newLatLngZoom(pointList[0], 15f))
+
+                googleMap.setOnMarkerClickListener { true }
+
+                googleMap.isTrafficEnabled = true
+
+
+                googleMap.setOnMarkerClickListener { clickedMarker ->
+
+
+                    false
+                }
+
+
             }
 
-            googleMap.setOnMarkerClickListener { true }
 
-            googleMap.isTrafficEnabled = true
+            txtLocationTrackingCancel.setOnClickListener {
+                dialog.hide()
 
-
-            googleMap.setOnMarkerClickListener { clickedMarker ->
-
-
-                false
             }
-
 
         }
 
-
-        txtLocationTrackingCancel.setOnClickListener {
-            dialog.hide()
-
-        }
 
     }
-
-
-}
 
 
     //toolbar home
@@ -2034,5 +2036,6 @@ class Frag_Demo_Site_Home : Fragment() {
     }
 
 }
+
 
 

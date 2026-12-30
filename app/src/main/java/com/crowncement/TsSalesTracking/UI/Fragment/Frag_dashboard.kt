@@ -142,6 +142,15 @@ class Frag_dashboard : Fragment() {
     private var countLeave = 0
     private var countTravel = 0
 
+    // ---- Reference-counted loader state ----
+    // Every "showLoading()" increments this and every "hideLoading()" decrements it.
+    // The dialog is only actually dismissed when the counter reaches zero, i.e. when
+    // ALL in-flight API calls for the current screen have finished (success or error).
+    private var pendingApiCalls = 0
+    // Guards the parallel route-fetch used in the movement plan dialog so we don't
+    // process the combined result more than once.
+    private var routesProcessed = false
+
 
     private lateinit var salesVisitViewModel: SalesVisitViewModel
     lateinit var movementViewModel: MovementViewModel
@@ -172,8 +181,6 @@ class Frag_dashboard : Fragment() {
     ): View? {
 
 
-
-
         _binding = FragDashboardBinding.inflate(inflater, container, false)
 
 
@@ -189,7 +196,7 @@ class Frag_dashboard : Fragment() {
 
 
         user = Utility.getValueByKey(requireActivity(), "username").toString()
-
+        empIndividualRouteList = ArrayList()
 
         BottomSheetBehavior.from(binding.layoutVisit).apply {
             peekHeight = 100
@@ -210,11 +217,14 @@ class Frag_dashboard : Fragment() {
         SalesVisitViewModelFactory()
         MovementViewModelFactory()
         setupViewModel()
-        // checkTodaysAttInfo(user, getCurrentDate("yyyy-MM-dd HH:mm:ss") + ".000")
+
+        // Reset the counter for this screen load, then kick off every API call
+        // that the dashboard needs. The loader will stay visible until every one
+        // of them (success OR error) has reported back.
+        pendingApiCalls = 0
+        loadingAnim.show()
 
         checkTodaysAttInfo(user, getCurrentDate("yyyy-MM-dd HH:mm:ss") + ".000")
-        // currentDateSet()
-        //  setBannerUI(getBannerData())
         getBannerImages(getString(R.string.base_project_name))
 
 
@@ -257,6 +267,30 @@ class Frag_dashboard : Fragment() {
 
     }
 
+    // ---------------------------------------------------------------------
+    // Reference counted loader helpers.
+    // Call showLoading() right before you kick off an API call and call
+    // hideLoading() exactly once per showLoading() when that call reaches a
+    // terminal state (success OR error). The dialog only closes once every
+    // outstanding call has finished, so the user always sees the spinner
+    // until the whole screen is actually ready.
+    // ---------------------------------------------------------------------
+    private fun showLoading() {
+        pendingApiCalls++
+        if (::loadingAnim.isInitialized && !loadingAnim.isShowing) {
+            loadingAnim.show()
+        }
+    }
+
+    private fun hideLoading() {
+        if (pendingApiCalls > 0) {
+            pendingApiCalls--
+        }
+        if (pendingApiCalls == 0 && ::loadingAnim.isInitialized && loadingAnim.isShowing) {
+            loadingAnim.dismiss()
+        }
+    }
+
 
     //TOdo new
     private fun offlineQuickVisitMenu() {
@@ -283,56 +317,6 @@ class Frag_dashboard : Fragment() {
         return qVisit
     }
 
-
-    /*
-        private fun convertOfflineVisit() {
-
-            val v: View = layoutInflater.inflate(R.layout.convert_quick_visit, null)
-            // val dialog = BottomSheetDialog(requireContext())
-            val offlineDialog = Dialog(v.context, android.R.style.Theme_Light_NoTitleBar_Fullscreen)
-            Objects.requireNonNull(offlineDialog.window)
-                ?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-
-            val QVCancel: TextView = v.findViewById(R.id.QVCancel)
-
-
-            loadQuickVisit(getTodayOfflineQuickVisit(requireActivity()), v)
-
-            offlineDialog.setContentView(v)
-            offlineDialog.setCancelable(true)
-            offlineDialog.show()
-
-            QVCancel.setOnClickListener {
-
-                offlineDialog.dismiss()
-            }
-
-        }
-
-     */
-
-    /*
-
-    private fun loadQuickVisit(quickVisits: ArrayList<OfflineQuickVisit>, v: View) {
-
-        val txtQNoData: TextView = v.findViewById(R.id.txtQNoData)
-        val shimmer_container: ShimmerFrameLayout = v.findViewById(R.id.shimmer_container)
-        val rvQList: RecyclerView = v.findViewById(R.id.rvQList)
-        if (quickVisits.size > 0) {
-            txtQNoData.visibility = View.GONE
-            rvQList.visibility = View.VISIBLE
-            prepareDataList(quickVisits, rvQList)
-
-        } else {
-            txtQNoData.visibility = View.VISIBLE
-            rvQList.visibility = View.GONE
-        }
-        shimmer_container.visibility = View.GONE
-        shimmer_container.stopShimmer()
-    }
-
-
-     */
 
     private fun prepareDataList(items: ArrayList<OfflineQuickVisit>, rv: RecyclerView) {
         val itemAdapter = OfflineQuickVisitAdapter(items)
@@ -442,7 +426,10 @@ class Frag_dashboard : Fragment() {
         selDate: String,
         planList: ArrayList<MovementPlanChild2>
     ) {
-        loadingAnim.dismiss()
+        // NOTE: we intentionally do NOT hide the loader here anymore.
+        // The dialog is shown immediately, but its route grid is still empty
+        // until getEmpRouteAndLocation() below finishes, so we keep the
+        // spinner up (on top of / behind the dialog) until routes are loaded.
         selectedRouteList = ArrayList()
         val v: View = layoutInflater.inflate(R.layout.movement_actualt_route, null)
         actualMovDialog = Dialog(v.context, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
@@ -451,7 +438,7 @@ class Frag_dashboard : Fragment() {
         val idGRV: GridView = v.findViewById(R.id.idAcGRV)
 
         //getEmpRoute("E11-001743", idGRV, v.context,planList,routeChipGroup)
-        getEmpRoute(user, idGRV, v.context, planList, routeChipGroup)
+        getEmpRouteAndLocation(user, idGRV, v.context, planList, routeChipGroup)
 
         //already planed route set to chips
 
@@ -497,257 +484,129 @@ class Frag_dashboard : Fragment() {
         }
         // TODO>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>> Add back button listener end
     }
-/*
-    private fun getEmpRoute(
+
+    // ---------------------------------------------------------------------
+    // Performance fix: getRoute() and GetTSMovLocationList() used to run
+    // strictly one after another (GetTSMovLocationList was only requested
+    // *inside* getRoute's success callback), so the dialog waited for two
+    // full network round trips back-to-back before it had any routes to show.
+    // Since these two calls don't depend on each other's result, we now fire
+    // them at the same time and combine the results as soon as BOTH have
+    // returned - this roughly halves the wait for the movement plan dialog.
+    // ---------------------------------------------------------------------
+    private var fetchedEmpRouteList: ArrayList<String> = ArrayList()
+    private var fetchedEmpLocationList: ArrayList<String> = ArrayList()
+    private var empRouteCallDone = false
+    private var empLocationCallDone = false
+
+    private fun getEmpRouteAndLocation(
         empID: String,
         idGRV: GridView,
         context: Context,
         dataList: ArrayList<MovementPlanChild2>,
         chips: ChipGroup
     ) {
+        fetchedEmpRouteList = ArrayList()
+        fetchedEmpLocationList = ArrayList()
+        empRouteCallDone = false
+        empLocationCallDone = false
+        routesProcessed = false
+
+        // This is a continuation of the single showLoading() issued back in
+        // getActualMovementPlanList() for the whole movement-plan chain, so
+        // we don't start a new one here. loadRoute() below is what finally
+        // releases it, once BOTH network calls are back AND the grid has
+        // actually been populated - so the spinner never disappears a frame
+        // before the routes are visible.
+
         movementViewModel.getRoute(empID)?.observe(requireActivity()) {
             when (it.status) {
                 Status.SUCCESS -> {
-
                     it.responseData?.let { res ->
-
                         if (res.code.toString() == "200" && res.data.size > 0) {
-
-                            empRouteList = ArrayList()
-
                             for (item in res.data) {
                                 val prePlanListItem =
                                     item.routeNo + ":" + item.routeName + ":" + item.routeCode
-                                if (!checkEmpRouteExistence(prePlanListItem)) {
-                                    empRouteList.add(prePlanListItem)
+                                if (!fetchedEmpRouteList.contains(prePlanListItem)) {
+                                    fetchedEmpRouteList.add(prePlanListItem)
                                 }
                             }
-                            loadRoute(idGRV, context, chips, dataList)
-
-                        } else {
-
-                            commonToast(
-                                requireActivity(),
-                                "Route not set up yet",
-                                "No route found for movement plan",
-                                0
-                            )
                         }
                     }
+                    empRouteCallDone = true
+                    tryLoadRouteWhenBothDone(idGRV, context, dataList, chips)
                 }
 
                 Status.LOADING -> {
                 }
 
                 Status.ERROR -> {
-
                     Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
+                    empRouteCallDone = true
+                    tryLoadRouteWhenBothDone(idGRV, context, dataList, chips)
                 }
             }
         }
-    }
 
-    */
-/*
-    private fun getEmpRoute(
-        empID: String,
-        idGRV: GridView,
-        context: Context,
-        dataList: ArrayList<MovementPlanChild2>,
-        chips: ChipGroup
-    ) {
-        movementViewModel.getRoute(empID)?.observe(requireActivity()) {
-            when (it.status) {
-                Status.SUCCESS -> {
-
-                    it.responseData?.let { res ->
-
-                        if (res.code.toString() == "200" && res.data.size > 0) {
-
-                            empRouteList = ArrayList()
-
-                            for (item in res.data) {
-                                val prePlanListItem =
-                                    item.routeNo + ":" + item.routeName + ":" + item.routeCode
-                                if (!checkEmpRouteExistence(prePlanListItem)) {
-                                    empRouteList.add(prePlanListItem)
-                                }
-                            }
-
-                            // Don't call loadRoute here anymore.
-                            // Wait for empIndividualRouteList before filtering & loading.
-                            GetTSMovLocationList(empID, idGRV, context,dataList,chips)
-
-                        } else {
-
-                            Utility.commonToast(
-                                requireActivity(),
-                                "No route plan found",
-                                res.message.toString(),
-                                2
-                            )
-                        }
-                    }
-                }
-
-                Status.LOADING -> {
-
-                }
-
-                Status.ERROR -> {
-
-                    Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-    }
-
-
-    private fun GetTSMovLocationList(
-        empID: String,
-        idGRV: GridView,
-        context: Context,
-        dataList: ArrayList<MovementPlanChild2>,
-        chips: ChipGroup
-    ) {
-        movementViewModel.GetTSMovLocationList(empID)?.observe(requireActivity()) {
-            when (it.status) {
-                Status.SUCCESS -> {
-                    it.responseData?.let { res ->
-                        if (res.code.toString() == "200" && res.data.size > 0) {
-
-                            empIndividualRouteList = ArrayList()
-                            for (item in res.data) {
-                                empIndividualRouteList.add(item.xroute + ":" + item.xrow + ":" + item.zact)
-                            }
-
-                            empRouteList = filterMatchingRoutes()
-                            loadRoute(idGRV, context, chips, dataList)
-
-//loadRoute(idGRV, context)
-
-                        } else {
-                            Utility.commonToast(
-                                requireActivity(),
-                                "No route plan found",
-                                res.message.toString(),
-                                2
-                            )
-                        }
-                    }
-                }
-                Status.LOADING -> {}
-                Status.ERROR -> {
-                    Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-    }
-
- */
-
-    private fun getEmpRoute(
-        empID: String,
-        idGRV: GridView,
-        context: Context,
-        dataList: ArrayList<MovementPlanChild2>,
-        chips: ChipGroup
-    ) {
-        movementViewModel.getRoute(empID)?.observe(requireActivity()) {
-            when (it.status) {
-                Status.SUCCESS -> {
-
-                    it.responseData?.let { res ->
-
-                        if (res.code.toString() == "200" && res.data.size > 0) {
-
-                            empRouteList = ArrayList()
-
-                            for (item in res.data) {
-                                val prePlanListItem =
-                                    item.routeNo + ":" + item.routeName + ":" + item.routeCode
-                                if (!checkEmpRouteExistence(prePlanListItem)) {
-                                    empRouteList.add(prePlanListItem)
-                                }
-                            }
-
-                            // Fetch individual routes to check against empRouteList
-                            GetTSMovLocationList(empID, idGRV, context, dataList, chips)
-
-                        } else {
-
-                            Utility.commonToast(
-                                requireActivity(),
-                                "No route plan found",
-                                res.message.toString(),
-                                2
-                            )
-                        }
-                    }
-                }
-
-                Status.LOADING -> {
-
-                }
-
-                Status.ERROR -> {
-
-                    Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-    }
-
-
-    private fun GetTSMovLocationList(
-        empID: String,
-        idGRV: GridView,
-        context: Context,
-        dataList: ArrayList<MovementPlanChild2>,
-        chips: ChipGroup
-    ) {
         movementViewModel.GetTSMovLocationList(empID)?.observe(requireActivity()) {
             when (it.status) {
                 Status.SUCCESS -> {
                     it.responseData?.let { res ->
                         if (res.code.toString() == "200" && !res.data.isNullOrEmpty()) {
-
-                            empIndividualRouteList = ArrayList()
                             for (item in res.data) {
-                                empIndividualRouteList.add(item.xroute + ":" + item.xrow + ":" + item.zact)
+                                fetchedEmpLocationList.add(item.xroute + ":" + item.xrow + ":" + item.zact)
                             }
-
-                            // If location data is present, filter matching routes and load
-                            empRouteList = filterMatchingRoutes()
-                            loadRoute(idGRV, context, chips, dataList)
-
-                        } else {
-                            // Fallback: If location list is empty or code is not 200, load unfiltered getEmpRoute list directly
-                            loadRoute(idGRV, context, chips, dataList)
                         }
-                    } ?: run {
-                        // Handle null responseData fallback
-                        loadRoute(idGRV, context, chips, dataList)
                     }
+                    empLocationCallDone = true
+                    tryLoadRouteWhenBothDone(idGRV, context, dataList, chips)
                 }
-                Status.LOADING -> {}
+
+                Status.LOADING -> {
+                }
+
                 Status.ERROR -> {
-                    // Fallback to empRouteList on network error
-                    loadRoute(idGRV, context, chips, dataList)
-                    Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
+                    // Non-fatal: fall back to the unfiltered route list from getRoute().
+                    empLocationCallDone = true
+                    tryLoadRouteWhenBothDone(idGRV, context, dataList, chips)
                 }
             }
         }
     }
 
+    private fun tryLoadRouteWhenBothDone(
+        idGRV: GridView,
+        context: Context,
+        dataList: ArrayList<MovementPlanChild2>,
+        chips: ChipGroup
+    ) {
+        if (!empRouteCallDone || !empLocationCallDone || routesProcessed) return
+        routesProcessed = true
 
-    private fun filterMatchingRoutes(): ArrayList<String> {
+        empIndividualRouteList = fetchedEmpLocationList
+
+        empRouteList = if (fetchedEmpLocationList.size > 0) {
+            filterMatchingRoutes(fetchedEmpRouteList, fetchedEmpLocationList)
+        } else {
+            // No location data to filter against - show the full route list
+            // instead of leaving the grid empty.
+            fetchedEmpRouteList
+        }
+
+        loadRoute(idGRV, context, chips, dataList)
+    }
+
+
+    private fun filterMatchingRoutes(
+        routeList: ArrayList<String>,
+        locationList: ArrayList<String>
+    ): ArrayList<String> {
         val filteredList = ArrayList<String>()
 
-        for (routeItem in empRouteList) {
+        for (routeItem in routeList) {
             val routeNo = routeItem.trim().split(":")[0]
 
-            for (indItem in empIndividualRouteList) {
+            for (indItem in locationList) {
                 val xroute = indItem.trim().split(":")[0]
 
                 if (routeNo == xroute) {
@@ -760,17 +619,6 @@ class Frag_dashboard : Fragment() {
         return filteredList
     }
 
-/*
-    private fun checkEmpRouteExistence(value: String): Boolean {
-        for (item in empRouteList) {
-            if (value == item) {
-                return true
-            }
-        }
-        return false
-    }
-
- */
 
     private fun loadRoute(
         idGRV: GridView,
@@ -785,6 +633,10 @@ class Frag_dashboard : Fragment() {
 
             loadAlreadyAddedPlan(planList, routeChipGroup)
         }
+        // Every API call this dialog needed has now returned and the grid is
+        // populated (or empty because there really is nothing to show) - only
+        // now is it safe to close the spinner.
+        hideLoading()
     }
 
 
@@ -885,7 +737,7 @@ class Frag_dashboard : Fragment() {
 
             val conRoute = prepareAllRouteCode()
             if (processedRouteList.size > 0) {
-                loadingAnim.show()
+                showLoading()
                 saveActualMovementPlan(
                     user,
                     getCurrentDate("yyyy-MM-dd").toString(),
@@ -900,6 +752,11 @@ class Frag_dashboard : Fragment() {
 
     //Today's planed movement route list
 
+    // Continuation of the single showLoading() issued by getActualMovementPlanList() -
+    // do NOT call showLoading() again here. hideLoading() only happens on the
+    // branches that end the chain outright (not "200", or an error); the
+    // "200" branch hands off to sortSelectedDateData(), which is itself still
+    // part of the same in-flight chain.
     private fun monthlyMovementPlanList(empID: String, year: String, month: String) {
         movementViewModel.movementPlanList(empID, year, month)?.observe(requireActivity()) {
             when (it.status) {
@@ -914,21 +771,9 @@ class Frag_dashboard : Fragment() {
                             sortSelectedDateData(getCurrentDate("yyyy-MM-dd").toString())
 
                         } else {
-                            loadingAnim.dismiss()
+                            hideLoading()
                             checkAppAttendanceEligibility(attendanceResponse)
                         }
-
-//                        else {
-//                            getBaseMessage(
-//                                requireActivity(),
-//                                "Error",
-//                                res.message.toString(),
-//                                R.drawable.error_white,
-//                                0
-//                            )
-//                        }
-                        // loadingAnim.dismiss()
-
                     }
                 }
 
@@ -937,8 +782,7 @@ class Frag_dashboard : Fragment() {
                 }
 
                 Status.ERROR -> {
-                    // loadingAnim.dismiss()
-                    loadingAnim.dismiss()
+                    hideLoading()
                     Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
                 }
             }
@@ -952,17 +796,20 @@ class Frag_dashboard : Fragment() {
 
             if (dateWisePlan != null && dateWisePlan.size > 0) {
 
+                // Chain continues into the route dialog - loader stays up,
+                // it will be released by loadRoute() once routes are shown.
                 prepareAlreadyAddedPlanData(dateWisePlan)
             } else {
-                //User doesn't have any plan from today
-                loadingAnim.dismiss()
-
+                //User doesn't have any plan from today - chain ends here.
+                hideLoading()
                 if (attendanceResponse.data?.shift == "General") {
                     noPlanWarningDialog()
                 }
 
             }
         } else {
+            // Chain ends here too.
+            hideLoading()
             checkAppAttendanceEligibility(attendanceResponse)
         }
     }
@@ -1035,6 +882,7 @@ class Frag_dashboard : Fragment() {
     }
 
     private fun getActualMovementPlanList(empID: String, year: String, month: String) {
+        showLoading()
         movementViewModel.movementAcPlanList(empID, year, month)?.observe(requireActivity()) {
             when (it.status) {
                 Status.SUCCESS -> {
@@ -1051,10 +899,14 @@ class Frag_dashboard : Fragment() {
 
                             if (acMovList.size > 0) {
                                 //NO DIALOG WILL SHOW
+                                hideLoading()
                                 checkAppAttendanceEligibility(attendanceResponse)
 
 
                             } else {
+                                // Hand off to monthlyMovementPlanList(), which
+                                // continues this SAME loading chain - it will
+                                // release the loader itself once it finishes.
                                 monthlyMovementPlanList(
                                     user,
                                     getCurrentDate("yyyy").toString(),
@@ -1062,12 +914,11 @@ class Frag_dashboard : Fragment() {
                                 )
                             }
 
-                        }
-
-
-                        if (res.code.toString() == "500") {
-                            loadingAnim.dismiss()
+                        } else if (res.code.toString() == "500") {
+                            hideLoading()
                             checkAppAttendanceEligibility(attendanceResponse)
+                        } else {
+                            hideLoading()
                         }
 
                     }
@@ -1078,6 +929,7 @@ class Frag_dashboard : Fragment() {
                 }
 
                 Status.ERROR -> {
+                    hideLoading()
                     Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
                 }
             }
@@ -1152,7 +1004,7 @@ class Frag_dashboard : Fragment() {
                                 2
                             )
                         }
-                        loadingAnim.dismiss()
+                        hideLoading()
                     }
                 }
 
@@ -1161,7 +1013,7 @@ class Frag_dashboard : Fragment() {
                 }
 
                 Status.ERROR -> {
-                    loadingAnim.dismiss()
+                    hideLoading()
                     Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
                 }
             }
@@ -1251,7 +1103,6 @@ class Frag_dashboard : Fragment() {
 
         //TODO >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>> ATTENDANCE POP UP
         if (res.code.equals("500")) {
-            loadingAnim.dismiss()
             if (userInfo.att_status.equals("Yes") && res.data!!.tour_no.toString() == "") {
                 //IF user already completed his offline attendance
                 if (getOfflineAttendanceData() == null) {
@@ -1264,7 +1115,6 @@ class Frag_dashboard : Fragment() {
                     val imgFile = compressImage(offlineAttData.AttImagePath.toString())
                     val imageFile = imgFile
 
-                    loadingAnim.dismiss()
                     //todo location check
                     if (imageFile.isFile) {
 
@@ -1293,7 +1143,6 @@ class Frag_dashboard : Fragment() {
         else {
             if (res.data!!.intime != null && res.data!!.intime != "2999-12-31 00:00:00.0") {
 
-                loadingAnim.dismiss()
                 binding.basicInfo1.txtSumIn.text = Utility.changeDateFormat(
                     res.data!!.intime,
                     "yyyy-MM-dd HH:mm:ss",
@@ -1402,6 +1251,7 @@ class Frag_dashboard : Fragment() {
         latitude: String,
         longitude: String
     ) {
+        showLoading()
         atteViewModel.attEntry(
             id,
             attDate,
@@ -1434,22 +1284,21 @@ class Frag_dashboard : Fragment() {
                                         activity?.finish()
                                     }
                                 }
-                                loadingAnim.dismiss()
+                                hideLoading()
 
 
                             } catch (e: Exception) {
-                                loadingAnim.dismiss()
+                                hideLoading()
                                 Log.e("Frag_Dashboard", "attendanceEntry: " + e.message)
                             }
                         }
                     }
 
                     Status.LOADING -> {
-                        loadingAnim.show()
                     }
 
                     Status.ERROR -> {
-                        loadingAnim.dismiss()
+                        hideLoading()
                         activity?.finish()
                         Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
                     }
@@ -1465,7 +1314,6 @@ class Frag_dashboard : Fragment() {
                 startBackgroundLocationService()
             }
 
-            loadingAnim.dismiss()
             offlineConversionAlert(
                 "Check In Completed",
                 "Your offline attendance has been uploaded to online"
@@ -1484,7 +1332,6 @@ class Frag_dashboard : Fragment() {
                 .deleteTodayAttendance(attDate)
 
         } else {
-            loadingAnim.dismiss()
             commonToast(
                 requireActivity(),
                 "Offline Attendance Upload Failed",
@@ -1637,6 +1484,7 @@ class Frag_dashboard : Fragment() {
 
 
     private fun getBannerImages(project: String) {
+        showLoading()
         dashboardViewModel.getDashboardBannerImage(project).observe(requireActivity()) {
             when (it.status) {
                 Status.SUCCESS -> {
@@ -1657,6 +1505,7 @@ class Frag_dashboard : Fragment() {
                             // setBannerUI(OfferInfo("", "", "", "", imageList))
                         }
                     }
+                    hideLoading()
                 }
                 Status.LOADING -> {
 
@@ -1664,7 +1513,7 @@ class Frag_dashboard : Fragment() {
                 }
                 Status.ERROR -> {
 
-
+                    hideLoading()
                     Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
                 }
             }
@@ -1689,6 +1538,7 @@ class Frag_dashboard : Fragment() {
 
 
     private fun getLeaveApplicationList(empId: String) {
+        showLoading()
         leaveViewModel.leaveApprovalList(empId)
             .observe(requireActivity()) {
                 when (it.status) {
@@ -1702,6 +1552,8 @@ class Frag_dashboard : Fragment() {
                                 getAppliedLateList(empId)
 
 
+                            } else {
+                                hideLoading()
                             }
 
 
@@ -1713,7 +1565,7 @@ class Frag_dashboard : Fragment() {
                     }
                     Status.ERROR -> {
 
-
+                        hideLoading()
                         Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
                     }
                 }
@@ -1721,6 +1573,10 @@ class Frag_dashboard : Fragment() {
     }
 
 
+    // NOTE: this is a continuation of the same notification chain started by
+    // getLeaveApplicationList()'s single showLoading() call, so it must NOT
+    // call showLoading() again here - only hideLoading() at whatever point
+    // the chain actually ends (success or error).
     private fun getAppliedLateList(empId: String) {
         lateViewModel.lateApproveList(empId)
             .observe(requireActivity()) {
@@ -1739,6 +1595,8 @@ class Frag_dashboard : Fragment() {
 
 
                                 // rootView.count.text = notificationCount.toString()
+                            } else {
+                                hideLoading()
                             }
                         }
                     }
@@ -1748,7 +1606,7 @@ class Frag_dashboard : Fragment() {
                     }
                     Status.ERROR -> {
 
-
+                        hideLoading()
                         //Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
                     }
                 }
@@ -1756,6 +1614,9 @@ class Frag_dashboard : Fragment() {
     }
 
 
+    // Final link in the notification chain - this is where the single
+    // showLoading() from getLeaveApplicationList() finally gets its matching
+    // hideLoading(), whether the call succeeds or fails.
     private fun getTourApprovalList(empId: String) {
         tourViewModel.getTourApproveList(empId)
             .observe(requireActivity()) {
@@ -1772,6 +1633,7 @@ class Frag_dashboard : Fragment() {
 
                             }
                         }
+                        hideLoading()
                     }
                     Status.LOADING -> {
 
@@ -1779,7 +1641,7 @@ class Frag_dashboard : Fragment() {
                     }
                     Status.ERROR -> {
 
-
+                        hideLoading()
                         Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
                     }
                 }
@@ -1790,6 +1652,7 @@ class Frag_dashboard : Fragment() {
 
 
     private fun getSalesVisitSummary(userName: String, dateTime: String) {
+        showLoading()
         retailerViewModel.GetTSCallTag(userName, dateTime)
             .observe(requireActivity()) {
                 when (it.status) {
@@ -1803,6 +1666,7 @@ class Frag_dashboard : Fragment() {
 
                             }
                         }
+                        hideLoading()
                     }
                     Status.LOADING -> {
 
@@ -1810,6 +1674,7 @@ class Frag_dashboard : Fragment() {
                     }
                     Status.ERROR -> {
                         binding.layoutVisit.visibility = View.GONE
+                        hideLoading()
                         Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
                     }
                 }
@@ -1933,21 +1798,6 @@ class Frag_dashboard : Fragment() {
             binding.basicInfo1.txtCurrentAttDate.text= "  "+getCurrentDate("EEE, dd MMM yyyy")
             binding.txtProfileName.text = profile.userName
             binding.txtDesignation.text = profile.userDesig + " ( "+ user +" )"
-            //  rootView.txtProfileDepartment.text =
-            // "Department: " + profile.userDept + "\nJob Location: " + profile.userLocation
-
-
-//                getString(R.string.department) +
-//                        profile.userDept +n                                                                                                                                               nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
-//                        getString(R.string.job_location) +
-//                        profile.userLocation
-
-
-
-
-
-
-            // rootView.txtProfileEmp.text = Utility.getValueByKey(requireActivity(),"username")
 
 
             //SET IMAGE
@@ -1979,6 +1829,7 @@ class Frag_dashboard : Fragment() {
 
     @RequiresApi(Build.VERSION_CODES.O)
     private fun checkTodaysAttInfo(userName: String, dateTime: String) {
+        showLoading()
         atteViewModel.getAttInfo(userName, dateTime).observe(requireActivity()) {
             when (it.status) {
                 Status.SUCCESS -> {
@@ -1986,11 +1837,8 @@ class Frag_dashboard : Fragment() {
 
                     it.responseData?.let { res ->
                         attendanceResponse = res
+                        hideLoading()
                         successAttInfo(res)
-
-                        //  checkAppAttendanceEligibility(attendanceResponse)
-
-
 
                     }
 
@@ -2005,7 +1853,7 @@ class Frag_dashboard : Fragment() {
 
                 Status.ERROR -> {
 
-
+                    hideLoading()
                     Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
 
 
@@ -2039,17 +1887,6 @@ class Frag_dashboard : Fragment() {
                 getCurrentDate("yyyy").toString(),
                 getCurrentDate("MM").toString()
             )
-
-            /*
-                        movementActualPlanList(
-                            user,
-                            getCurrentDate("yyyy").toString(),
-                            getCurrentDate("MM").toString()
-                        )
-
-             */
-
-
         }
 
 
@@ -2104,16 +1941,6 @@ class Frag_dashboard : Fragment() {
 
                         }
 
-
-//                        else {
-//                            getBaseMessage(
-//                                requireActivity(),
-//                                "Error",
-//                                res.message.toString(),
-//                                R.drawable.error_white,
-//                                0
-//                            )
-//                        }
                     }
                 }
                 Status.LOADING -> {
@@ -2148,84 +1975,6 @@ class Frag_dashboard : Fragment() {
         }
     }
 
-
-
-    /*
-        @SuppressLint("SuspiciousIndentation")
-        private fun startServices() {
-
-            //TODO >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>TOUR TRACKER SERVICE
-            val isTourRunning = Utility.getValueByKey(requireActivity(), "Tour")
-            val attStatus: Att = Utility.getAttInfo(requireActivity())!!
-            if (isTourRunning!!.isNotBlank() || attStatus.tour_start_st.toString() == "1" || attStatus.tour_exec_st.toString() == "2-Running") {
-                binding.tourStatus.visibility = View.VISIBLE
-                //Stop location service if running and then start travel tracker
-                //CALL STOP SERVICE
-    //            val intent = Intent(requireContext(), TrackingService::class.java)
-    //            requireActivity().stopService(intent)
-
-                if (isMyServiceRunning()) {
-
-                    val intent = Intent(requireContext(), TrackingService::class.java)
-                    //  if(intent != null) {
-                    requireActivity().stopService(intent)
-                    //  }
-
-                }
-
-                if (!isTravelServiceRunning()) {
-                    val intent = Intent(requireContext(), TravelTrackingService::class.java)
-                    //
-                    //   if (intent != null) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        intent.action = Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
-                    }
-
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        requireContext().startForegroundService(intent)
-                    } else {
-                        requireContext().startService(intent)
-                    }
-                    //
-                    //   }
-                    //
-                }
-            }
-
-
-
-
-            else {
-                binding.tourStatus.visibility = View.GONE
-                //CALL STOP SERVICE
-                if (isTravelServiceRunning()) {
-                    val intent = Intent(requireContext(), TravelTrackingService::class.java)
-                    //   if(intent != null) {
-                    requireActivity().stopService(intent)
-                    //   }
-
-                }
-
-                checkingLocationTrackerStatus()
-            }
-    //TODO->>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>Tour TRACKER SERVICE END
-
-            Utility.removePreference(requireActivity(), "acCustomer")
-            Utility.removePreference(requireActivity(), "selectedDivision")
-            Utility.removePreference(requireActivity(), "selectedDistrict")
-            Utility.removePreference(requireActivity(), "selectedThana")
-            Utility.removePreference(requireActivity(), "selectedRoute")
-            Utility.removePreference(requireActivity(), "selectedOther")
-
-
-    //TODO >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>  Location Tracking Service
-            checkingLocationTrackerStatus()
-    //TODO >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>  Location Tracking Service END
-
-
-        }
-
-     */
 
     private fun startServices() {
 
@@ -2296,68 +2045,11 @@ class Frag_dashboard : Fragment() {
     }
 
 
-//todo privious
-    /*
-    private fun startServices() {
-
-        //TODO >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>TOUR TRACKER SERVICE
-        val isTourRunning = Utility.getValueByKey(requireActivity(), "Tour")
-        val attStatus: Att = Utility.getAttInfo(requireActivity())!!
-        if (isTourRunning!!.isNotBlank() || attStatus.tour_start_st.toString() == "1" || attStatus.tour_exec_st.toString() == "2-Running") {
-            binding.tourStatus.visibility = View.VISIBLE
-            //Stop location service if running and then start travel tracker
-            //CALL STOP SERVICE
-            if(isLocationServiceRunning()){
-                val intent = Intent(requireContext(), TrackingService::class.java)
-                requireActivity().stopService(intent)
-            }
-
-            if (!isTravelServiceRunning()) {
-                val intent = Intent(requireContext(), TravelTrackingService::class.java)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    intent.action = Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    requireContext().startForegroundService(intent)
-                } else {
-                    requireContext().startService(intent)
-                }
-            }
-        }
-
-        else {
-            binding.tourStatus.visibility = View.GONE
-            //CALL STOP SERVICE
-            if(isTravelServiceRunning()){
-                val intent = Intent(requireContext(), TravelTrackingService::class.java)
-                requireActivity().stopService(intent)
-            }
-
-            checkingLocationTrackerStatus()
-        }
-//TODO->>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>Tour TRACKER SERVICE END
-        Utility.removePreference(requireActivity(), "acCustomer")
-        Utility.removePreference(requireActivity(), "selectedDivision")
-        Utility.removePreference(requireActivity(), "selectedDistrict")
-        Utility.removePreference(requireActivity(), "selectedThana")
-        Utility.removePreference(requireActivity(), "selectedRoute")
-        Utility.removePreference(requireActivity(), "selectedOther")
-//TODO >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>  Location Tracking Service
-        checkingLocationTrackerStatus()
-//TODO >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>  Location Tracking Service END
-
-    }
-
-     */
-
-
     private fun checkingLocationTrackerStatus() {
         val isLocationEnable = Utility.getValueByKey(requireActivity(), "Is_Location_Tracking_Running")
         val loc_track_status = Utility.getUserInfo(requireActivity())!!.loc_track_status
         val att_status = Utility.getAttInfo(requireActivity())
         if (loc_track_status == "Yes" || isLocationEnable == "YES") {
-            //   if (att_status!!.intime.toString() != "2999-12-31 00:00:00.0" && att_status.outtime == "1900-01-01 00:00:00.0")
-            // if (att_status!!.intime.toString() != "" && att_status!!.intime.toString() != "2999-12-31 00:00:00.0")
             if (att_status!!.intime.toString() != "2999-12-31 00:00:00.0" && att_status.outtime == "1900-01-01 00:00:00.0") {
                 startBackgroundLocationService()
             }
@@ -2371,9 +2063,7 @@ class Frag_dashboard : Fragment() {
         val username: String = Utility.getValueByKey(requireActivity(), "username")!!
         if (username.isNotEmpty() && !isLocationServiceRunning()) {
             val isTrackingRun:Boolean=isLocationServiceRunning()
-            // if (username.isNotEmpty() && !isLocationServiceRuning(requireContext(),TrackingService::class.java)) {
             val intent = Intent(requireContext(), TrackingService::class.java)
-            //      if(intent != null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 intent.action = Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
             }
@@ -2468,32 +2158,6 @@ class Frag_dashboard : Fragment() {
     private fun onClickListener() {
 
 
-
-
-//        requireActivity()
-//            .onBackPressedDispatcher
-//            .addCallback(viewLifecycleOwner, object : OnBackPressedCallback(true) {
-//                override fun handleOnBackPressed() {
-//                    // Log.d(TAG, "Fragment back pressed invoked")
-//                    // Do custom work here
-//                    // if you want onBackPressed() to be called as normal afterwards
-//                    if(actualMovementDialog){
-//                        actualMovDialog.show()
-//                    }
-//                    else{
-//                        if (isEnabled) {
-//                            isEnabled = false
-//                            requireActivity().onBackPressed()
-//                        }
-//                    }
-//
-//                }
-//            }
-//            )
-
-
-
-
         binding.tourStatus.setOnClickListener {
             tourStatusDialog()
         }
@@ -2536,15 +2200,6 @@ class Frag_dashboard : Fragment() {
         }
 
 
-
-        /*
-                rootView.cardAtt.setOnClickListener {
-                    val navController = requireActivity().findNavController(R.id.nav_host_fragment)
-                    navController.navigate(R.id.nav_attendance_report)
-                }
-         */
-
-
         binding.dashboardMenu.layLateApplication.setOnClickListener {
             val navController = requireActivity().findNavController(R.id.nav_host_fragment)
             navController.navigate(R.id.nav_Late_Application)
@@ -2577,51 +2232,10 @@ class Frag_dashboard : Fragment() {
         }
 
 
-
-
-
-
-        /*
-                rootView.counterValuePanel.setOnClickListener {
-                    val navController = requireActivity().findNavController(R.id.nav_host_fragment)
-                    navController.navigate(R.id.nav_notification_menu)
-                }
-
-
-                rootView.imgUserHomeImage.setOnClickListener {
-                    val navController = requireActivity().findNavController(R.id.nav_host_fragment)
-                    navController.navigate(R.id.nav_user_profile)
-                }
-
-
-        //        rootView.layoutLeaveApprove.setOnClickListener {
-        //            val navController = requireActivity().findNavController(R.id.nav_host_fragment)
-        //            navController.navigate(R.id.nav_leave_app_auth)
-        //        }
-
-
-
-
-                rootView.layoutLateApprove.setOnClickListener {
-                    val navController = requireActivity().findNavController(R.id.nav_host_fragment)
-                    navController.navigate(R.id.nav_late_approve)
-                }
-        */
-
-
-
-
         binding.dashboardMenu.layputTravelApplication.setOnClickListener {
             val navController = requireActivity().findNavController(R.id.nav_host_fragment)
             navController.navigate(R.id.nav_travel_list)
         }
-
-
-
-
-
-
-
 
 
         binding.dashboardSliderChild.imageSlider.setItemClickListener(object : ItemClickListener {
@@ -2680,7 +2294,7 @@ class Frag_dashboard : Fragment() {
 
 
     private fun getUserLeaveTypeInfo(userName: String, dateTime: String) {
-        loadingAnim.show()
+        showLoading()
         leaveViewModel.getLeaveTypeInfo(userName, dateTime)
             .observe(requireActivity()) {
                 when (it.status) {
@@ -2697,7 +2311,7 @@ class Frag_dashboard : Fragment() {
                     }
                     Status.ERROR -> {
 
-                        loadingAnim.dismiss()
+                        hideLoading()
                         Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
                     }
                 }
@@ -2720,7 +2334,7 @@ class Frag_dashboard : Fragment() {
 
 
         }else {
-            loadingAnim.dismiss()
+            hideLoading()
         }
 
 
@@ -2760,63 +2374,17 @@ class Frag_dashboard : Fragment() {
 
                 }
             })
-            loadingAnim.dismiss()
+            hideLoading()
 
 
         }else{
-            loadingAnim.dismiss()
+            hideLoading()
         }
     }
 
 
-
-
-    /*
-        //older one
-        private fun loadLeaveTypeInfo(dataList: ArrayList<LeaveTypeSummaryChild>) {
-
-
-            if (dataList.size > 0) {
-                val itemAdapter = DashboardLeaveTypeAdapter(dataList)
-                val rLayoutmanager: RecyclerView.LayoutManager = LinearLayoutManager(requireContext())
-
-
-                rootView.rvLeaveType.layoutManager = rLayoutmanager
-                val manager =
-                    LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
-                rootView.rvLeaveType.layoutManager = manager
-                rootView.rvLeaveType.adapter = itemAdapter
-
-
-                itemAdapter.setOnItemClickListener(object :
-                    DashboardLeaveTypeAdapter.OnAdapterItemClickListener {
-
-
-                    override fun onSelectedLeaveType(v: View?, position: Int) {
-
-
-                        val gson = Gson()
-                        val json = gson.toJson(dataList.get(position))
-                        Utility.storeKeyValue(requireActivity(), "selectedLvInfo", json)
-                        val navController = requireActivity().findNavController(R.id.nav_host_fragment)
-                        navController.navigate(R.id.nav_Leave_List)
-
-
-
-
-                    }
-                })
-            }
-
-
-        }
-
-
-     */
-
-
-
     private fun getUserAttSummaryData(empId: String, startDate: String, endDate: String) {
+        showLoading()
         atteViewModel.getAttendanceReportList(empId, startDate, endDate)
             .observe(requireActivity()) {
                 when (it.status) {
@@ -2855,6 +2423,7 @@ class Frag_dashboard : Fragment() {
                                 binding.attSummaryChild.txtTrav.text=travelCount.toString()
                             }
                         }
+                        hideLoading()
 
 
                     }
@@ -2864,17 +2433,17 @@ class Frag_dashboard : Fragment() {
                     }
                     Status.ERROR -> {
 
-
+                        hideLoading()
                         Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
                     }
                 }
             }
     }
 
-    //added for back pressed
+    //todo added for back pressed
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        //   setHasOptionsMenu(true)
+           setHasOptionsMenu(true)
 
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -2904,10 +2473,6 @@ class Frag_dashboard : Fragment() {
         val exitingPartyDetails = v.findViewById<TextView>(R.id.exitingPartyDetails)
         val imgClosesSearch =  v.findViewById<ImageView>(R.id.imgClosesSearch)
 
-        // SearchParty.queryHint = "Search your party here"
-
-        //  getSearchByMobile(SearchParty.toString(),exitingPartyDetails)
-
         SearchParty.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(p0: CharSequence?, p1: Int, p2: Int, p3: Int) {
 
@@ -2923,8 +2488,6 @@ class Frag_dashboard : Fragment() {
 
                 var given_num =SearchParty.text.toString()
                 if (given_num.length == 11) {
-                    loadingAnim.show()
-
                     getSearchByMobile(given_num,exitingPartyDetails)
 
                 }
@@ -2943,8 +2506,6 @@ class Frag_dashboard : Fragment() {
 
 
 
-
-
     }
 
 
@@ -2952,19 +2513,17 @@ class Frag_dashboard : Fragment() {
 
     private fun getSearchByMobile(mob_no: String,
                                   exitingPartyDetails : TextView) {
+        showLoading()
         salesVisitViewModel.getSearchByMobile(mob_no).observe(requireActivity()) {
             when (it.status) {
 
                 Status.LOADING -> {
-                    loadingAnim.dismiss()
-                    // dialog.dismiss()
                 }
 
                 Status.SUCCESS -> {
 
                     it.responseData?.let { res ->
-                        loadingAnim.dismiss()
-                        //   dialog.dismiss()
+                        hideLoading()
 
                         if(res.data.isNotEmpty()) {
                             exitingPartyDetails.setText(
@@ -2992,8 +2551,7 @@ class Frag_dashboard : Fragment() {
                     }
                 }
                 Status.ERROR -> {
-                    loadingAnim.dismiss()
-                    // dialog.dismiss()
+                    hideLoading()
 
                     Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show()
 
@@ -3002,30 +2560,7 @@ class Frag_dashboard : Fragment() {
         }
     }
 
-//toolbar home
-//override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-//    setHasOptionsMenu(true)
-//}
-    /*
-        override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
-            inflater.inflate(R.menu.toolbar_menu, menu)
-        }
-
-        override fun onOptionsItemSelected(item: MenuItem): Boolean {
-            return when (item.itemId) {
-                R.id.action_home -> {
-                    Toast.makeText(requireContext(), "Home clicked", Toast.LENGTH_SHORT).show()
-                    true
-                }
-                else -> super.onOptionsItemSelected(item)
-            }
-        }
-
-
-     */
-
 
 
 
 }
-

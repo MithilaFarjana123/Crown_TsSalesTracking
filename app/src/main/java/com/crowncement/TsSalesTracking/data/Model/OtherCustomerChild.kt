@@ -45,7 +45,6 @@ data class OtherCustomerChild(
      @SerializedName("bus_card_img"      ) var busCardImg      : String? = null,
 
 
-
      @SerializedName("cont_id"         ) var contId        : String? = null,
      @SerializedName("cont_id_nam"     ) var contIdNam     : String? = null,
      @SerializedName("mas_nid"         ) var masNid        : String? = null,
@@ -60,51 +59,6 @@ data class OtherCustomerChild(
      @SerializedName("party_res_phone" ) var partyResPhone : String? = null,
      @SerializedName("party_relat"     ) var partyRelat    : String? = null,
      @SerializedName("nid_no"          ) var nidNo         : String? = ""
-
-
-
-
-
-
-//todo end
-     /*
-          @SerializedName("party_code"      ) var partyCode     : String? = null,
-     @SerializedName("party_name"      ) var partyName     : String? = null,
-     @SerializedName("party_add1"      ) var partyAdd1     : String? = null,
-     @SerializedName("party_city"      ) var partyCity     : String? = null,
-     @SerializedName("party_zip"       ) var partyZip      : String? = null,
-     @SerializedName("party_country"   ) var partyCountry  : String? = null,
-     @SerializedName("party_group"     ) var partyGroup    : String? = null,
-     @SerializedName("party_open_date" ) var partyOpenDate : String? = null,
-     @SerializedName("contact_person"  ) var contactPerson : String? = null,
-     @SerializedName("entry_user"      ) var entryUser     : String? = null,
-     @SerializedName("last_user"       ) var lastUser      : String? = null,
-     @SerializedName("party_email"     ) var partyEmail    : String? = null,
-     @SerializedName("geo_hrc1"        ) var geoHrc1       : String? = null,
-     @SerializedName("geo_hrc2"        ) var geoHrc2       : String? = null,
-     @SerializedName("geo_hrc3"        ) var geoHrc3       : String? = null,
-     @SerializedName("geo_hrc4"        ) var geoHrc4       : String? = null,
-     @SerializedName("party_mobile"    ) var partyMobile   : String? = null,
-     @SerializedName("party_lat"       ) var partyLat      : Int?    = null,
-     @SerializedName("party_lon"       ) var partyLon      : Int?    = null,
-     @SerializedName("party_image"     ) var partyImage    : String? = null,
-     @SerializedName("perm_add"        ) var permAdd       : String? = null,
-     @SerializedName("party_phone"     ) var partyPhone    : String? = null,
-
-     @SerializedName("cont_id"         ) var contId        : String? = null,
-     @SerializedName("cont_id_nam"     ) var contIdNam     : String? = null,
-     @SerializedName("mas_nid"         ) var masNid        : String? = null,
-     @SerializedName("mas_nom_nam"     ) var masNomNam     : String? = null,
-     @SerializedName("mas_nom_mob"     ) var masNomMob     : String? = null,
-     @SerializedName("mas_nom_rel"     ) var masNomRel     : String? = null,
-     @SerializedName("nid_img"         ) var nidImg        : String? = null,
-     @SerializedName("nom_nid_img"     ) var nomNidImg     : String? = null
-
-      */
-
-
-
-
 
 )
 
